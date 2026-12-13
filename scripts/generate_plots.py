@@ -164,8 +164,9 @@ def main():
     ax4.set_ylabel('Mean Claim Latency (ms)')
     ax4.set_title('(d) Live Task-Claim Concurrency Scaling')
     ax4.set_xticks(daemons)
+    ax4.set_ylim(0, 82)
     ax4.grid(True)
-    ax4.legend(loc='upper left', fontsize=7)
+    ax4.legend(loc='upper left', fontsize=6.5, framealpha=0.95, borderpad=0.3, labelspacing=0.25, handlelength=1.8)
 
     plt.tight_layout()
 
