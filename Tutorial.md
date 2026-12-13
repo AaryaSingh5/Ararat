@@ -35,7 +35,53 @@ scripts/
 
 ---
 
-## Workflow Overview
+## Creating Your Own YAML Workflow
+
+Ararat workflows are authored declaratively as **YAML 1.2** files stored under `workflows/` (or any custom path ending in `.yaml`/`.yml`). You do not need to write Mojo orchestration code to compose services, loops, or placement policies.
+
+1. **Create a `.yaml` file** (for example, `workflows/my_workflow.yaml`) defining `workflow_name`, optional `placement_policy`, `nodes`, and `edges`:
+
+   ```yaml
+   workflow_name: Custom Closed-Loop Pipeline
+   placement_policy: ENERGY_AWARE  # optional: LATENCY_FIRST | ENERGY_AWARE | CARBON_AWARE | COST_AWARE | BALANCED_GREEN
+   nodes:
+     - id: 0
+       name: Sensor Ingest
+       platform: local             # local | docker | singularity
+       image: scripts/feature_extractor.py
+     - id: 1
+       name: Optimizer
+       platform: local
+       image: scripts/bayesian_optimizer.py
+   edges:
+     - id: 1
+       label: FORWARD_STREAM
+       source: 0
+       destinations: [1]
+       is_blocking: 1              # 1 = synchronous ACK (CONFIRMED), 0 = asynchronous thin edge (ASYNC_EMITTED)
+     - id: 2
+       label: FEEDBACK_LOOP
+       source: 1
+       destinations: [0]           # dst <= src is detected automatically as is_feedback=true (ACTIVE bootstrap)
+       is_blocking: 1
+   ```
+
+2. **Respect validation & safety rules enforced by `WorkflowParser`:**
+   - Node and hyperedge `id` values must be unique numeric integers.
+   - `platform` must be one of `local`, `docker`, `singularity`, or empty.
+   - `image` strings are screened against shell metacharacters (`;`, `&`, `|`, `` ` ``, `$`, `(`, `)`, `<`, `>`, `\n`, `\r`) and executed via `shell=False` argument vectors.
+   - `placement_policy` (optional, defaults to `LATENCY_FIRST`) is persisted into Neo4j (`:ControlPolicy`) when initializing the workflow.
+
+3. **Run your custom workflow via the CLI:**
+
+   ```bash
+   export NEO4J_PASSWORD=araratbench
+   pixi run mojo main.mojo workflows/my_workflow.yaml --iterations 4 --backend neo4j
+   ```
+
+---
+
+## Bundled Workflow Overview
 
 | YAML file | Purpose |
 | :--- | :--- |
@@ -101,12 +147,18 @@ pixi run mojo run_use_cases.mojo
 
 ---
 
-## Northbound HTTP Control Interface
+## Northbound HTTP Control Interface & FAIR Provenance Export
 
-Start the Northbound API while Neo4j is running:
+Start the Northbound API while Neo4j is running (optionally enabling Bearer token authentication on mutating `POST` routes):
 
 ```bash
-NEO4J_PASSWORD=araratbench pixi run python scripts/northbound_api.py --port 8080
+export NEO4J_PASSWORD=araratbench
+export ARARAT_API_TOKEN=change-me   # optional; omit for local unauthenticated dev mode
+pixi run python scripts/northbound_api.py --port 8080
 ```
 
-Query active nodes/edges via `GET /topology` or submit an atomic live hyperedge update via `POST /hotswap`.
+Supported HTTP endpoints:
+- `GET /health` and `GET /topology`: inspect API health, auth state, and live `:ServiceNode` / `:Hyperedge` states.
+- `GET /policy` and `POST /policy`: inspect or atomically switch the active placement policy (`LATENCY_FIRST`, `ENERGY_AWARE`, `CARBON_AWARE`, `COST_AWARE`, `BALANCED_GREEN`).
+- `POST /hotswap`: atomically replace active `:Hyperedge` routing inside Neo4j without restarting running workers.
+- `GET /provenance`: export the live Workflow Run RO-Crate 1.1 JSON-LD / W3C PROV provenance bundle built from immutable `:ExecutionRecord` vertices (`scripts/export_rocrate.py` also supports offline export from YAML via `--yaml` or live `--neo4j`).

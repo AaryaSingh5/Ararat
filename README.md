@@ -120,6 +120,8 @@ Ararat/
 
 ## Getting Started
 
+For step-by-step instructions on creating and running custom YAML workflows, see [Tutorial.md](Tutorial.md). For full YAML schema fields, programmatic Mojo APIs, and Northbound HTTP endpoints, see [USER-GUIDE.md](USER-GUIDE.md).
+
 ### Prerequisites and Setup
 Ararat uses **Pixi** (targeting `linux-64` for Mojo) and **Docker** for Neo4j (`docker-compose.yml`).
 

@@ -11,6 +11,7 @@ Create a `.yaml` file in `workflows/` specifying `workflow_name`, `nodes`, and `
 
 ```yaml
 workflow_name: Closed-Loop Neuromodulation
+placement_policy: LATENCY_FIRST  # optional: LATENCY_FIRST | ENERGY_AWARE | CARBON_AWARE | COST_AWARE | BALANCED_GREEN
 nodes:
   - id: 0
     name: Plant Model (PM)
@@ -57,6 +58,14 @@ edges:
 
 - `platform`: Target runtime (`local`, `docker`, or `singularity`).
 - `is_blocking`: `1` marks a synchronous edge (`CONFIRMED` ACK semantics); `0` marks an asynchronous thin edge (`ASYNC_EMITTED`).
+- `placement_policy` (optional): Selects `LATENCY_FIRST` (default), `ENERGY_AWARE`, `CARBON_AWARE`, `COST_AWARE`, or `BALANCED_GREEN`.
+
+To execute any custom `.yaml` file directly from the command line without writing Mojo code:
+
+```bash
+export NEO4J_PASSWORD=araratbench
+pixi run mojo main.mojo workflows/<your_workflow>.yaml --iterations 4 --backend neo4j
+```
 
 ### Step 2: Instantiation in Mojo (In-Memory or Neo4j)
 Use `WorkflowParser.load_from_yaml` (which returns a 2-tuple indexed by `[0]` and `[1]`):
