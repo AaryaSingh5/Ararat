@@ -48,11 +48,26 @@ struct EuropeanCoreTopology:
         carbon.append(225.0)  # Rome (Italy)
         carbon.append(329.0)  # Frankfurt (Germany)
 
+        # Representative regional PoP unit CPU cost (Tier-1 metro hubs higher than secondary PoPs)
+        var costs = List[Float64]()
+        costs.append(0.08)  # London
+        costs.append(0.07)  # Paris
+        costs.append(0.06)  # Amsterdam
+        costs.append(0.05)  # Berlin
+        costs.append(0.04)  # Vienna
+        costs.append(0.02)  # Warsaw
+        costs.append(0.02)  # Prague
+        costs.append(0.07)  # Zurich
+        costs.append(0.04)  # Milan
+        costs.append(0.03)  # Madrid
+        costs.append(0.04)  # Rome
+        costs.append(0.08)  # Frankfurt
+
         for i in range(len(cities)):
             # Initializing regional PoPs with uniform compute specs (100 CPU, 1GB RAM)
             # and representative rack TDP/PUE/cost profiles (100W idle, 300W peak, PUE 1.25)
             self.nodes.append(
-                Node(i, cities[i], 100.0, 1024.0, 100.0, 300.0, 1.25, carbon[i], 0.05)
+                Node(i, cities[i], 100.0, 1024.0, 100.0, 300.0, 1.25, carbon[i], costs[i])
             )
             
     def initialize_links(mut self):

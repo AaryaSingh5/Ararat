@@ -76,10 +76,10 @@ def set_policy_neo4j(driver, policy, weights=None):
     w = weights or {}
     defaults = {
         "LATENCY_FIRST": (0.5, 0.01, 0.0, 0.0, 0.0),
-        "ENERGY_AWARE": (0.5, 0.01, 2.0, 0.0, 0.0),
+        "ENERGY_AWARE": (0.5, 0.01, 3.0, 0.0, 0.0),
         "CARBON_AWARE": (0.5, 0.01, 0.0, 10.0, 0.0),
-        "COST_AWARE": (0.5, 0.01, 0.0, 0.0, 150.0),
-        "BALANCED_GREEN": (0.5, 0.01, 1.5, 5.0, 80.0),
+        "COST_AWARE": (0.5, 0.01, 0.0, 0.0, 350.0),
+        "BALANCED_GREEN": (0.5, 0.01, 2.5, 5.0, 120.0),
     }[policy]
     params = {
         "policy": policy,

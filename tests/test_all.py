@@ -209,6 +209,32 @@ class TestNorthboundAndBandwidth(unittest.TestCase):
         self.assertLess(dyn_w, wake_w)
         self.assertAlmostEqual(wake_w - dyn_w, 51.75, places=4)
 
+    def test_policy_results_invariants(self):
+        res_path = os.path.join("scripts", "policy_results.json")
+        if os.path.exists(res_path):
+            with open(res_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            self.assertAlmostEqual(data["eu12_paris_score"], 597.4, places=3)
+            self.assertAlmostEqual(data["eu12_london_score"], 397.4, places=3)
+            self.assertAlmostEqual(data["continuum_mean_ms_baseline"], 15.5, places=3)
+            s16 = {r["policy"]: r for r in data["continuum_policy_comparison"]["services_16"]}
+            self.assertLess(s16["ENERGY_AWARE"]["total_power_w"], s16["LATENCY_FIRST"]["total_power_w"])
+            self.assertLess(s16["COST_AWARE"]["total_cost_hr"], s16["LATENCY_FIRST"]["total_cost_hr"])
+            eu = {r["policy"]: r for r in data["european_carbon"]}
+            self.assertLess(eu["CARBON_AWARE"]["total_carbon_g_hr"], eu["LATENCY_FIRST"]["total_carbon_g_hr"])
+
+    def test_highlights_char_limit(self):
+        hl_path = os.path.join("_paper", "highlights.tex")
+        if os.path.exists(hl_path):
+            import re
+            txt = open(hl_path, "r", encoding="utf-8").read()
+            bullets = re.findall(r"\\item\s+(.*)", txt)
+            self.assertGreaterEqual(len(bullets), 3)
+            self.assertLessEqual(len(bullets), 5)
+            for b in bullets:
+                clean = b.replace("\\%", "%").strip()
+                self.assertLessEqual(len(clean), 85, msg=f"Highlight exceeds 85 chars: {clean}")
+
     def test_bandwidth_reservation_math(self):
         # Mirrors BandwidthAllocator: required = bitrate * safety_factor
         available = 10000.0

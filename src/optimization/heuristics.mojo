@@ -169,13 +169,13 @@ struct FineGrainedHeuristic:
         LATENCY_FIRST, ENERGY_AWARE, CARBON_AWARE, COST_AWARE, or BALANCED_GREEN.
         """
         if policy_name == "ENERGY_AWARE":
-            return self.allocate_service(nodes, links, service, 0.5, 0.01, 2.0, 0.0, 0.0)
+            return self.allocate_service(nodes, links, service, 0.5, 0.01, 3.0, 0.0, 0.0)
         elif policy_name == "CARBON_AWARE":
             return self.allocate_service(nodes, links, service, 0.5, 0.01, 0.0, 10.0, 0.0)
         elif policy_name == "COST_AWARE":
-            return self.allocate_service(nodes, links, service, 0.5, 0.01, 0.0, 0.0, 150.0)
+            return self.allocate_service(nodes, links, service, 0.5, 0.01, 0.0, 0.0, 350.0)
         elif policy_name == "BALANCED_GREEN":
-            return self.allocate_service(nodes, links, service, 0.5, 0.01, 1.5, 5.0, 80.0)
+            return self.allocate_service(nodes, links, service, 0.5, 0.01, 2.5, 5.0, 120.0)
         return self.allocate_service(nodes, links, service, 0.5, 0.01, 0.0, 0.0, 0.0)
 
     def calculate_serving_time(mut self, transmission_time: Float64, processing_time: Float64) -> Float64:

@@ -74,23 +74,23 @@ def first_dest_for_node(node_id: Int, links: List[Link]) -> Int:
 
 def build_continuum_topology() -> Tuple[List[Node], List[Link]]:
     """Builds a 12-node heterogeneous Compute Continuum (4 Edge, 4 Fog, 4 Cloud)
-    with latency, bandwidth, PUE-scaled power, carbon intensity, and cost profiles."""
+    with latency, bandwidth, PUE-scaled power, carbon intensity, and economies-of-scale pricing."""
     var nodes = List[Node]()
     var links = List[Link]()
-    # Edge tier (IDs 0..3): low latency (3.0 ms), 4x 10 Gbps, efficient ARM/SBC power & low local cost
+    # Edge tier (IDs 0..3): lowest latency (3.0 ms), 4x 10 Gbps, efficient power, scarce costly footprint
     for i in range(4):
-        nodes.append(Node(i, "EDGE", 60.0, 512.0, 10.0, 35.0, 1.05, 85.0, 0.02))
+        nodes.append(Node(i, "EDGE", 60.0, 512.0, 10.0, 35.0, 1.05, 85.0, 0.06))
         for k in range(4):
             links.append(Link(i, (i + k + 1) % 8, 10000.0, 3.0, 0.0005, 0.001))
-    # Fog tier (IDs 4..7): medium latency (15.0 ms), 2x 10 Gbps uplinks, moderate micro-server TDP & cost
+    # Fog tier (IDs 4..7): medium latency (15.0 ms), 2x 10 Gbps uplinks, moderate micro-server TDP & mid cost
     for i in range(4, 8):
-        nodes.append(Node(i, "FOG", 90.0, 1024.0, 45.0, 150.0, 1.15, 210.0, 0.04))
-        links.append(Link(i, (i + 1) % 4 + 4, 10000.0, 15.0, 0.002, 0.005))
-        links.append(Link(i, i + 4, 10000.0, 15.0, 0.002, 0.005))
-    # Cloud tier (IDs 8..11): high WAN latency (55.0 ms), 1x 1 Gbps link, high TDP/PUE & WAN egress cost
+        nodes.append(Node(i, "FOG", 90.0, 1024.0, 45.0, 150.0, 1.15, 210.0, 0.03))
+        links.append(Link(i, (i + 1) % 4 + 4, 10000.0, 15.0, 0.002, 0.003))
+        links.append(Link(i, i + 4, 10000.0, 15.0, 0.002, 0.003))
+    # Cloud tier (IDs 8..11): high WAN latency (55.0 ms), 1x 1 Gbps link, high TDP/PUE, lowest economies-of-scale compute cost
     for i in range(8, 12):
-        nodes.append(Node(i, "CLOUD", 160.0, 1280.0, 120.0, 360.0, 1.40, 329.0, 0.08))
-        links.append(Link(i, (i + 1) % 4 + 8, 1000.0, 55.0, 0.008, 0.020))
+        nodes.append(Node(i, "CLOUD", 160.0, 1280.0, 120.0, 360.0, 1.40, 329.0, 0.015))
+        links.append(Link(i, (i + 1) % 4 + 8, 1000.0, 55.0, 0.008, 0.004))
     return (nodes^, links^)
 
 
@@ -453,19 +453,18 @@ def run_pareto_sweep() raises -> PythonObject:
 
     var etas = List[Float64]()
     etas.append(0.0)
-    etas.append(0.25)
     etas.append(0.5)
-    etas.append(1.0)
-    etas.append(2.0)
-    etas.append(4.0)
-    etas.append(8.0)
+    etas.append(1.5)
+    etas.append(3.0)
+    etas.append(6.0)
 
     var kappas = List[Float64]()
     kappas.append(0.0)
-    kappas.append(25.0)
-    kappas.append(75.0)
-    kappas.append(150.0)
-    kappas.append(300.0)
+    kappas.append(50.0)
+    kappas.append(120.0)
+    kappas.append(220.0)
+    kappas.append(350.0)
+    kappas.append(500.0)
 
     var grid = Python.list()
     var total_services: Int = 16
