@@ -123,14 +123,52 @@ struct Neo4jOrchestrator:
         session.close()
         print("[Neo4j Orchestrator] Initialized workflow in Neo4j (" + String(len(nodes)) + " nodes, " + String(len(edges)) + " hyperedges).")
 
+    def set_active_policy(self, policy: String) raises:
+        """
+        Persists the active placement policy and default objective weights into Neo4j
+        as a singleton :ControlPolicy vertex matching northbound_api.py and heuristics.mojo.
+        """
+        var eta_w: Float64 = 0.0
+        var carbon_w: Float64 = 0.0
+        var kappa_w: Float64 = 0.0
+        if policy == "ENERGY_AWARE":
+            eta_w = 3.0
+        elif policy == "CARBON_AWARE":
+            carbon_w = 10.0
+        elif policy == "COST_AWARE":
+            kappa_w = 350.0
+        elif policy == "BALANCED_GREEN":
+            eta_w = 2.5
+            carbon_w = 5.0
+            kappa_w = 120.0
+
+        var session = self.driver.session()
+        var params = Python.dict()
+        params["policy"] = policy
+        params["lambda_w"] = 0.5
+        params["mu_w"] = 0.01
+        params["eta_w"] = eta_w
+        params["carbon_w"] = carbon_w
+        params["kappa_w"] = kappa_w
+        session.run(
+            "MERGE (p:ControlPolicy {id: 'active'}) "
+            "SET p.policy = $policy, p.lambda_w = $lambda_w, p.mu_w = $mu_w, "
+            "p.eta_w = $eta_w, p.carbon_w = $carbon_w, p.kappa_w = $kappa_w",
+            params,
+        )
+        session.close()
+        print("[Neo4j Orchestrator] Active placement policy set to: " + policy)
+
     def initialize_workflow_from_yaml(self, yaml_path: String) raises:
         """
-        Parses a YAML workflow definition and initializes it in Neo4j.
+        Parses a YAML workflow definition and initializes nodes, hyperedges, and placement policy in Neo4j.
         """
         var parser = WorkflowParser()
         var nodes = parser.load_nodes_from_yaml(yaml_path)
         var edges = parser.load_edges_from_yaml(yaml_path)
+        var policy = parser.load_policy_from_yaml(yaml_path)
         self.initialize_workflow(nodes, edges)
+        self.set_active_policy(policy)
         _ = self.check_cycles()
 
     def hot_swap_topology(self, new_edges: List[Hyperedge]) raises:
