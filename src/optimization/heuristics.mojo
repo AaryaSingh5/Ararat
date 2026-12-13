@@ -14,7 +14,9 @@ struct FineGrainedHeuristic:
     def score_node(
         self,
         node: Node,
-        links: List[Link]
+        links: List[Link],
+        lambda_w: Float64 = 0.5,
+        mu_w: Float64 = 0.01
     ) -> Float64:
         """
         Computes the link-aware placement utility score S(n) for a candidate host.
@@ -37,15 +39,17 @@ struct FineGrainedHeuristic:
             avg_latency = total_link_latency / Float64(incident_link_count)
 
         var resource_capacity = node.available_cpu + (node.available_memory / 10.0)
-        var latency_penalty = 0.5 * avg_latency
-        var bandwidth_bonus = 0.01 * total_link_bandwidth
+        var latency_penalty = lambda_w * avg_latency
+        var bandwidth_bonus = mu_w * total_link_bandwidth
         return resource_capacity - latency_penalty + bandwidth_bonus
 
     def allocate_service(
         self, 
         nodes: List[Node], 
         links: List[Link], 
-        service: Service
+        service: Service,
+        lambda_w: Float64 = 0.5,
+        mu_w: Float64 = 0.01
     ) -> Int:
         """
         Finds the optimal Edge node for a given service request.
@@ -58,7 +62,7 @@ struct FineGrainedHeuristic:
             var node = nodes[i].copy()
             if node.node_type != "SDN" and node.node_type != "CLIENT":
                 if node.available_cpu >= service.cpu_required and node.available_memory >= service.memory_required:
-                    var current_score = self.score_node(node, links)
+                    var current_score = self.score_node(node, links, lambda_w, mu_w)
                     if current_score > highest_score:
                         highest_score = current_score
                         optimal_node_id = node.id

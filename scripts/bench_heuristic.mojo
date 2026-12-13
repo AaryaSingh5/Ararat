@@ -198,6 +198,66 @@ def run_continuum_spillover() raises -> PythonObject:
     return summary
 
 
+def run_weight_sensitivity() raises -> PythonObject:
+    var fg = FineGrainedHeuristic()
+    var bw_alloc = BandwidthAllocator()
+
+    var lambdas = List[Float64]()
+    lambdas.append(0.0)
+    lambdas.append(0.5)
+    lambdas.append(1.0)
+    lambdas.append(2.0)
+
+    var mus = List[Float64]()
+    mus.append(0.0)
+    mus.append(0.002)
+    mus.append(0.01)
+    mus.append(0.05)
+
+    var grid = Python.list()
+    var total_services: Int = 32
+    for li in range(len(lambdas)):
+        for mi in range(len(mus)):
+            var lw = lambdas[li]
+            var mw = mus[mi]
+            var base = build_continuum_topology()
+            var nodes = base[0].copy()
+            var links = base[1].copy()
+            var lat_sum: Float64 = 0.0
+            var c_edge: Int = 0
+            var c_fog: Int = 0
+            var c_cloud: Int = 0
+
+            for step in range(1, total_services + 1):
+                var svc = Service(step, "STREAM", 20.0, 160.0, 50.0)
+                var p = fg.allocate_service(nodes, links, svc, lw, mw)
+                _ = reserve_resources(nodes, p, svc)
+                var dst = first_dest_for_node(p, links)
+                if dst >= 0:
+                    _ = bw_alloc.allocate_bandwidth(links, p, dst, svc.bandwidth_required)
+                lat_sum += avg_out_latency(p, links)
+                for idx in range(len(nodes)):
+                    if nodes[idx].id == p:
+                        var t = nodes[idx].node_type
+                        if t == "EDGE":
+                            c_edge += 1
+                        elif t == "FOG":
+                            c_fog += 1
+                        elif t == "CLOUD":
+                            c_cloud += 1
+                        break
+
+            var cell = Python.dict()
+            cell["lambda"] = lw
+            cell["mu"] = mw
+            cell["mean_lat_ms"] = lat_sum / Float64(total_services)
+            cell["edge"] = c_edge
+            cell["fog"] = c_fog
+            cell["cloud"] = c_cloud
+            grid.append(cell)
+    return grid
+
+
 def main() raises:
     var json = Python.import_module("json")
     var fg = FineGrainedHeuristic()
@@ -265,6 +325,7 @@ def main() raises:
         sweep.append(entry)
 
     var continuum_spillover = run_continuum_spillover()
+    var weight_sensitivity = run_weight_sensitivity()
 
     var out = Python.dict()
     out["eu12_mean_ms"] = fg_12_ms
@@ -281,4 +342,5 @@ def main() raises:
     out["syn100_mean_ms"] = res100[0]
     out["scaling_sweep"] = sweep
     out["continuum_spillover"] = continuum_spillover
+    out["weight_sensitivity"] = weight_sensitivity
     print(json.dumps(out))
