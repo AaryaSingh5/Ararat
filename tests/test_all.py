@@ -227,7 +227,8 @@ class TestNorthboundAndBandwidth(unittest.TestCase):
         hl_path = os.path.join("_paper", "highlights.tex")
         if os.path.exists(hl_path):
             import re
-            txt = open(hl_path, "r", encoding="utf-8").read()
+            with open(hl_path, "r", encoding="utf-8") as f:
+                txt = f.read()
             bullets = re.findall(r"\\item\s+(.*)", txt)
             self.assertGreaterEqual(len(bullets), 3)
             self.assertLessEqual(len(bullets), 5)
