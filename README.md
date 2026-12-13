@@ -70,8 +70,12 @@ Supports both **Synchronous (Blocking)** hyperedges (`CONFIRMED` ACK semantics) 
 ### Link-Aware, Energy-, Carbon-, and Cost-Aware Placement
 [src/optimization/heuristics.mojo](src/optimization/heuristics.mojo) implements `FineGrainedHeuristic` ($O(|V| \cdot |E|)$ flat-link scan) evaluating available CPU, memory, incident link latency, and aggregate outgoing link bandwidth alongside PUE-scaled linear host power, regional grid carbon intensity ($g\mathrm{CO_2e/kWh}$), and compute/bandwidth pricing across five selectable policies (`LATENCY_FIRST`, `ENERGY_AWARE`, `CARBON_AWARE`, `COST_AWARE`, and `BALANCED_GREEN`) with resource deduction (`reserve_resources`), `BandwidthAllocator`, and `CoarseGrainedHeuristic`. Policies can be specified declaratively in YAML (`placement_policy`) or updated dynamically at runtime via the Northbound HTTP control plane (`GET /policy`, `POST /policy`). On the 12-node European Core topology ([src/sim/topology.mojo](src/sim/topology.mojo)), Paris (degree 4, 40 Gbps aggregate span bandwidth) scores `597.4` vs `397.4` for peripheral degree-2 nodes such as London under `LATENCY_FIRST`; across a 3-tier Edge, Fog, and Cloud compute continuum, sequential placement preserves Edge capacity before spilling into Fog and Cloud (`15.5 ms` vs `38.5 ms` for CPU-greedy scheduling).
 
+### FAIR Provenance and Control-Plane Security
+- **Immutable Neo4j Provenance & RO-Crate Export**: `Neo4jOrchestrator` records `(:ServiceNode)-[:EXECUTED]->(:ExecutionRecord)` lineage with UTC timestamps, worker IDs, active policies, and output SHA-256 digests across cyclic loops and hot-swaps. `GET /provenance` and [scripts/export_rocrate.py](scripts/export_rocrate.py) export standards-compliant Workflow Run RO-Crate 1.1 JSON-LD / W3C PROV bundles, alongside FAIR4RS descriptors ([CITATION.cff](CITATION.cff), [codemeta.json](codemeta.json)).
+- **Hardened Control & Data Planes**: Mutating Northbound routes (`POST /hotswap`, `POST /policy`) enforce optional constant-time Bearer token authentication (`ARARAT_API_TOKEN` via `hmac.compare_digest`), complemented by YAML shell-metacharacter rejection, parameterized Cypher transactions, and `shell=False` container launches.
+
 ### Reproducible Live Benchmarks
-`scripts/run_benchmarks.py`, `scripts/run_continuum_benchmarks.py`, `scripts/run_resilience_benchmarks.py`, and `scripts/run_policy_benchmarks.py` execute empirical evaluations against live **Neo4j 5.x**, **PostgreSQL 16**, and compiled **Mojo 0.26.3** runtimes, measuring primitive latencies, 1-to-16 worker concurrency scaling (vs PostgreSQL row-lock polling, `SKIP LOCKED`, and append-only event replay), candidate window ablation ($W \in \{1, 4, 8, 16, 32, 64\}$), DHG graph-size scaling (`10..250` nodes), sync vs async thin-edge RTT tiers, measured 30 kHz LFP uplink scaling (`1..16` streams, `99.97%` filtration), 3-tier continuum placement spillover, $(\lambda, \mu)$ sensitivity, Energy-, Carbon-, and Cost-Aware policy consolidation and Pareto frontiers, fault-injection resilience, live Northbound HTTP API latency, trace-driven 50-trial QoE stability with 95% confidence intervals, and cost sensitivity across $w_b / w_c \in [0.1, 2.0]$.
+`scripts/run_benchmarks.py`, `scripts/run_continuum_benchmarks.py`, `scripts/run_resilience_benchmarks.py`, `scripts/run_policy_benchmarks.py`, and `scripts/run_fair_benchmarks.py` execute empirical evaluations against live **Neo4j 5.x**, **PostgreSQL 16**, and compiled **Mojo 0.26.3** runtimes, measuring primitive latencies, 1-to-16 worker concurrency scaling (vs PostgreSQL row-lock polling, `SKIP LOCKED`, and append-only event replay), candidate window ablation ($W \in \{1, 4, 8, 16, 32, 64\}$), DHG graph-size scaling (`10..250` nodes), sync vs async thin-edge RTT tiers, measured 30 kHz LFP uplink scaling (`1..16` streams, `99.97%` filtration), 3-tier continuum placement spillover, $(\lambda, \mu)$ sensitivity, Energy-, Carbon-, and Cost-Aware policy consolidation and Pareto frontiers, fault-injection resilience, FAIR RO-Crate export, Bearer auth latency, trace-driven 50-trial QoE stability with 95% confidence intervals, and cost sensitivity across $w_b / w_c \in [0.1, 2.0]$.
 
 ---
 
@@ -90,8 +94,10 @@ Ararat/
 │   ├── run_continuum_benchmarks.py  # Live compute continuum scaling & spillover suite
 │   ├── run_resilience_benchmarks.py # Fault-injection, Northbound HTTP, & (lambda, mu) suite
 │   ├── run_policy_benchmarks.py     # Energy-, carbon-, & cost-aware policy + Pareto suite
+│   ├── run_fair_benchmarks.py       # Live Neo4j RO-Crate provenance & Bearer auth benchmark
 │   ├── bench_heuristic.mojo         # Compiled Mojo placement, spillover, & policy benchmark
-│   ├── northbound_api.py            # Northbound HTTP API (topology, hot-swaps, & policies)
+│   ├── northbound_api.py            # Northbound HTTP API (topology, hot-swap, policy, provenance)
+│   ├── export_rocrate.py            # Offline / live FAIR Workflow Run RO-Crate JSON-LD exporter
 │   ├── mininet_topo.py              # Mininet 12-node network emulation (100 Mbps, 10 ms tc)
 │   ├── evaluation_metrics.csv       # Empirical benchmark metrics exported for plotting
 │   ├── generate_plots.py            # Core 4-panel evaluation figure generator
@@ -104,6 +110,8 @@ Ararat/
 │   └── neuromod-pm/                 # Dockerized neural plant model (python:3.12-slim + plant_model.py)
 ├── workflows/          # YAML-based DHG workflow definitions
 ├── tests/              # Automated Python test suite (tests/test_all.py)
+├── CITATION.cff        # FAIR4RS CFF 1.2.0 software citation descriptor
+├── codemeta.json       # FAIR4RS CodeMeta 2.0 JSON-LD descriptor
 ├── main.mojo           # CLI runner supporting --backend memory|neo4j
 └── run_use_cases.mojo  # End-to-end research use-case verification suite
 ```
@@ -128,8 +136,9 @@ bash setup.sh
    python3 scripts/run_continuum_benchmarks.py
    python3 scripts/run_resilience_benchmarks.py
    python3 scripts/run_policy_benchmarks.py
+   python3 scripts/run_fair_benchmarks.py
    ```
-   These capture environment metadata and execute the full live benchmark suites, outputting `scripts/benchmark_results.json`, `scripts/continuum_results.json`, `scripts/resilience_results.json`, `scripts/policy_results.json`, and `scripts/evaluation_metrics.csv`.
+   These capture environment metadata and execute the full live benchmark suites, outputting `scripts/benchmark_results.json`, `scripts/continuum_results.json`, `scripts/resilience_results.json`, `scripts/policy_results.json`, `scripts/fair_results.json`, and `scripts/evaluation_metrics.csv`.
 
 2. Regenerate the evaluation figures:
    ```bash
