@@ -236,6 +236,66 @@ class TestNorthboundAndBandwidth(unittest.TestCase):
                 clean = b.replace("\\%", "%").strip()
                 self.assertLessEqual(len(clean), 85, msg=f"Highlight exceeds 85 chars: {clean}")
 
+    def test_bearer_token_auth(self):
+        from scripts.northbound_api import check_bearer_auth
+        self.assertTrue(check_bearer_auth({}, None))
+        self.assertTrue(check_bearer_auth({}, ""))
+        self.assertFalse(check_bearer_auth({}, "secret-token"))
+        self.assertFalse(check_bearer_auth({"Authorization": "Basic abc"}, "secret-token"))
+        self.assertFalse(check_bearer_auth({"Authorization": "Bearer wrong"}, "secret-token"))
+        self.assertTrue(check_bearer_auth({"Authorization": "Bearer secret-token"}, "secret-token"))
+
+    def test_rocrate_provenance_structure(self):
+        from scripts.northbound_api import build_rocrate_provenance
+        nodes = [{"id": 0, "name": "Sensing", "platform": "local", "image": "scripts/feature_extractor.py"}]
+        edges = [{"id": 1, "label": "OUT", "source": 0, "destinations": [0]}]
+        records = [{
+            "node_id": 0,
+            "node_name": "Sensing",
+            "worker_id": "worker-0",
+            "status": "COMPLETED",
+            "timestamp_utc": "2026-12-13T00:00:00+00:00",
+            "output_sha256": "abc123",
+            "output_bytes": 73,
+            "platform": "local",
+            "image": "scripts/feature_extractor.py",
+            "policy": "ENERGY_AWARE",
+        }]
+        crate = build_rocrate_provenance(nodes, edges, records, {"policy": "ENERGY_AWARE"})
+        self.assertEqual(crate["@context"][0], "https://w3id.org/ro/crate/1.1/context")
+        ids = {e["@id"]: e for e in crate["@graph"]}
+        self.assertIn("ro-crate-metadata.json", ids)
+        self.assertIn("./", ids)
+        self.assertIn("#workflow-ararat", ids)
+        self.assertEqual(ids["#workflow-ararat"]["ararat:placementPolicy"], "ENERGY_AWARE")
+        actions = [e for e in crate["@graph"] if "CreateAction" in e.get("@type", [])]
+        self.assertEqual(len(actions), 1)
+        self.assertEqual(actions[0]["result"]["sha256"], "abc123")
+
+    @unittest.skipUnless(HAS_YAML, "pyyaml not installed in host Python")
+    def test_fair4rs_metadata_files(self):
+        self.assertTrue(os.path.exists("CITATION.cff"))
+        with open("CITATION.cff", "r", encoding="utf-8") as f:
+            cff = yaml.safe_load(f)
+        self.assertEqual(cff["cff-version"], "1.2.0")
+        self.assertEqual(len(cff["authors"]), 3)
+        self.assertTrue(os.path.exists("codemeta.json"))
+        with open("codemeta.json", "r", encoding="utf-8") as f:
+            cm = json.load(f)
+        self.assertEqual(cm["@type"], "SoftwareSourceCode")
+        self.assertIn("Mojo", cm["programmingLanguage"])
+
+    def test_fair_results_invariants(self):
+        res_path = os.path.join("scripts", "fair_results.json")
+        if os.path.exists(res_path):
+            with open(res_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            http = data["http_provenance_and_auth"]
+            self.assertEqual(http["rocrate_activity_count"], 16)
+            self.assertGreater(http["rocrate_payload_bytes"], 1000)
+            self.assertGreater(http["post_policy_auth_200"]["mean_ms"], http["post_policy_401"]["mean_ms"])
+            self.assertGreater(http["post_hotswap_auth_200"]["mean_ms"], http["post_hotswap_401"]["mean_ms"])
+
     def test_bandwidth_reservation_math(self):
         # Mirrors BandwidthAllocator: required = bitrate * safety_factor
         available = 10000.0

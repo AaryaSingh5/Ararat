@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+title: "Ararat: A Graph-Native Control Plane for Adaptive Scientific Workflow Orchestration in the Compute Continuum"
+message: "If you use Ararat in your research, please cite this repository and associated publication."
+type: software
+authors:
+  - family-names: Kathiravelu
+    given-names: Pradeeban
+    email: pkathiravelu@alaska.edu
+    affiliation: "University of Alaska Anchorage"
+  - family-names: Singh
+    given-names: Prateek
+    email: prateek.singh23b@iiitg.ac.in
+    affiliation: "Indian Institute of Information Technology Guwahati"
+  - family-names: Galinac Grbac
+    given-names: Tihana
+    email: tgalinac@unipu.hr
+    affiliation: "Juraj Dobrila University of Pula"
+repository-code: "https://github.com/kathiravelulab/ararat"
+keywords:
+  - compute continuum
+  - scientific workflows
+  - directed hypergraphs
+  - software-defined workflows
+  - neo4j
+  - mojo
+  - ro-crate
+  - provenance

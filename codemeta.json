@@ -1,0 +1,59 @@
+{
+  "@context": "https://doi.org/10.5063/schema/codemeta-2.0",
+  "@type": "SoftwareSourceCode",
+  "name": "Ararat",
+  "description": "Graph-native Software-Defined Workflow orchestration control plane for adaptive Directed Hypergraph scientific workflows across the compute continuum, backed by Neo4j and Mojo.",
+  "codeRepository": "https://github.com/kathiravelulab/ararat",
+  "programmingLanguage": [
+    "Mojo",
+    "Python"
+  ],
+  "runtimePlatform": [
+    "Docker",
+    "Singularity",
+    "Neo4j 5.x",
+    "Linux"
+  ],
+  "author": [
+    {
+      "@type": "Person",
+      "givenName": "Pradeeban",
+      "familyName": "Kathiravelu",
+      "email": "pkathiravelu@alaska.edu",
+      "affiliation": {
+        "@type": "Organization",
+        "name": "University of Alaska Anchorage"
+      }
+    },
+    {
+      "@type": "Person",
+      "givenName": "Prateek",
+      "familyName": "Singh",
+      "email": "prateek.singh23b@iiitg.ac.in",
+      "affiliation": {
+        "@type": "Organization",
+        "name": "Indian Institute of Information Technology Guwahati"
+      }
+    },
+    {
+      "@type": "Person",
+      "givenName": "Tihana",
+      "familyName": "Galinac Grbac",
+      "email": "tgalinac@unipu.hr",
+      "affiliation": {
+        "@type": "Organization",
+        "name": "Juraj Dobrila University of Pula"
+      }
+    }
+  ],
+  "keywords": [
+    "compute continuum",
+    "scientific workflows",
+    "directed hypergraphs",
+    "software-defined workflows",
+    "neo4j",
+    "mojo",
+    "provenance",
+    "ro-crate"
+  ]
+}

@@ -56,6 +56,7 @@ struct Neo4jOrchestrator:
         session.run("CREATE INDEX hyperedge_id IF NOT EXISTS FOR (e:Hyperedge) ON (e.id)")
         session.run("CREATE INDEX hyperedge_status IF NOT EXISTS FOR (e:Hyperedge) ON (e.status)")
         session.run("CREATE INDEX network_node_id IF NOT EXISTS FOR (n:NetworkNode) ON (n.id)")
+        session.run("CREATE INDEX exec_record_ts IF NOT EXISTS FOR (r:ExecutionRecord) ON (r.timestamp_utc)")
         session.close()
 
     def initialize_workflow(self, nodes: List[WorkflowNode], edges: List[Hyperedge]) raises:
@@ -69,6 +70,7 @@ struct Neo4jOrchestrator:
         var session = self.driver.session()
         session.run("MATCH (n:ServiceNode) DETACH DELETE n")
         session.run("MATCH (e:Hyperedge) DETACH DELETE e")
+        session.run("MATCH (r:ExecutionRecord) DETACH DELETE r")
 
         var create_node_q = (
             "CREATE (:ServiceNode {id: $id, name: $name, platform: $platform, "
@@ -257,12 +259,12 @@ struct Neo4jOrchestrator:
                 var output = String("COMPLETED_LOCAL")
                 if platform != "" and image != "":
                     output = self.launcher.launch_container(platform, image, "")
-                self._mark_node_completed(session, node_id, output)
+                self._mark_node_completed(session, node_id, output, worker_id)
                 session.close()
                 return True
             except:
                 print("   [Control Plane] ERROR: Execution failed for Node " + String(node_id))
-                self._mark_node_failed(session, node_id)
+                self._mark_node_failed(session, node_id, worker_id)
                 self.prune_downstream(session, node_id)
                 session.close()
                 return False
@@ -320,10 +322,55 @@ struct Neo4jOrchestrator:
             var node_id = String(record["id"])
             print("   [Fault Isolation] -> Blocked downstream Node " + name + " (ID: " + node_id + ")")
 
-    def _mark_node_completed(self, session: PythonObject, node_id: Int, output_summary: String = "") raises:
+    def _record_execution_provenance(
+        self,
+        session: PythonObject,
+        node_id: Int,
+        worker_id: String,
+        status: String,
+        output_summary: String
+    ) raises:
         """
-        Marks a node as COMPLETED, persists output context, and activates outbound hyperedges
-        differentiating synchronous (blocking ACK) and asynchronous (thin edge) semantics.
+        Appends an immutable :ExecutionRecord provenance vertex with SHA-256 output digest,
+        UTC timestamp, worker identity, runtime image, and active placement policy.
+        """
+        var hashlib = Python.import_module("hashlib")
+        var dt_mod = Python.import_module("datetime")
+        var builtins = Python.import_module("builtins")
+
+        var raw_bytes = builtins.str(output_summary).encode("utf-8")
+        var sha256_hex = hashlib.sha256(raw_bytes).hexdigest()
+        var ts_utc = dt_mod.datetime.now(dt_mod.timezone.utc).isoformat()
+        var out_len = builtins.len(raw_bytes)
+
+        var prov_query = (
+            "MATCH (n:ServiceNode {id: $node_id}) "
+            "OPTIONAL MATCH (p:ControlPolicy {id: 'active'}) "
+            "CREATE (n)-[:EXECUTED]->(:ExecutionRecord {"
+            "node_id: n.id, node_name: n.name, worker_id: $worker_id, "
+            "status: $status, timestamp_utc: $ts, output_sha256: $sha256, "
+            "output_bytes: $out_bytes, platform: n.platform, image: n.image, "
+            "policy: coalesce(p.policy, 'LATENCY_FIRST')})"
+        )
+        var params = Python.dict()
+        params["node_id"] = node_id
+        params["worker_id"] = worker_id
+        params["status"] = status
+        params["ts"] = ts_utc
+        params["sha256"] = sha256_hex
+        params["out_bytes"] = out_len
+        session.run(prov_query, params)
+
+    def _mark_node_completed(
+        self,
+        session: PythonObject,
+        node_id: Int,
+        output_summary: String = "",
+        worker_id: String = "worker-0"
+    ) raises:
+        """
+        Marks a node as COMPLETED, persists output context, appends immutable execution
+        provenance, and activates outbound hyperedges distinguishing synchronous and asynchronous edges.
         When activating a cycle-closing feedback edge, resets completed cycle vertices back to
         PENDING and non-feedback cycle hyperedges back to IDLE for the next loop iteration.
         """
@@ -344,6 +391,7 @@ struct Neo4jOrchestrator:
         var builtins = Python.import_module("builtins")
         var result = session.run(complete_query, parameters)
         var records = builtins.list(result)
+        self._record_execution_provenance(session, node_id, worker_id, "COMPLETED", output_summary)
         print("   [Control Plane] Node " + String(node_id) + " marked COMPLETED.")
         var triggered_feedback = False
         for i in range(len(records)):
@@ -364,9 +412,9 @@ struct Neo4jOrchestrator:
             session.run(reset_loop_q)
             print("   [Feedback Loop] Reset cycle vertices to PENDING for next closed-loop iteration.")
 
-    def _mark_node_failed(self, session: PythonObject, node_id: Int) raises:
+    def _mark_node_failed(self, session: PythonObject, node_id: Int, worker_id: String = "worker-0") raises:
         """
-        Marks a node as FAILED.
+        Marks a node as FAILED and records failure provenance.
         """
         var fail_query = (
             "MATCH (n:ServiceNode {id: $node_id}) "
@@ -376,4 +424,5 @@ struct Neo4jOrchestrator:
         var parameters = Python.dict()
         parameters["node_id"] = node_id
         session.run(fail_query, parameters)
+        self._record_execution_provenance(session, node_id, worker_id, "FAILED", "")
         print("   [Control Plane] Node " + String(node_id) + " marked FAILED.")

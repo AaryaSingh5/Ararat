@@ -9,10 +9,27 @@ Usage:
 """
 
 import argparse
+import datetime
+import hashlib
+import hmac
 import json
 import os
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
+
+
+def check_bearer_auth(headers, api_token):
+    """
+    Verifies optional Bearer token authentication using constant-time hmac.compare_digest.
+    When api_token is None or empty, authentication is disabled for local loopback dev runs.
+    """
+    if not api_token:
+        return True
+    auth = headers.get("Authorization", "")
+    if not auth.startswith("Bearer "):
+        return False
+    provided = auth[len("Bearer "):].strip()
+    return hmac.compare_digest(provided, api_token)
 
 
 VALID_POLICIES = (
@@ -169,21 +186,143 @@ def apply_hotswap_neo4j(driver, edges):
     return round((time.perf_counter_ns() - t0) / 1e6, 3)
 
 
-def make_handler(driver):
+def build_rocrate_provenance(nodes, edges, records, policy_info, workflow_name="Ararat Workflow", workflow_sha256=""):
+    """
+    Builds a standards-compliant Workflow Run RO-Crate 1.1 JSON-LD document with
+    W3C PROV activity, agent, and entity lineage across workflow executions.
+    """
+    now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    wf_id = "#workflow-ararat"
+    policy_name = policy_info.get("policy", "LATENCY_FIRST") if policy_info else "LATENCY_FIRST"
+
+    action_ids = []
+    agents = {}
+    graph_entities = []
+
+    for idx, rec in enumerate(records):
+        act_id = f"#exec-{idx}-{rec.get('node_id', idx)}"
+        action_ids.append({"@id": act_id})
+        worker_id = str(rec.get("worker_id", "worker-0"))
+        agent_id = f"#agent-{worker_id}"
+        if agent_id not in agents:
+            agents[agent_id] = {
+                "@id": agent_id,
+                "@type": ["SoftwareApplication", "prov:Agent"],
+                "name": worker_id,
+            }
+        status = str(rec.get("status", "COMPLETED"))
+        action_status = (
+            "http://schema.org/CompletedActionStatus"
+            if status == "COMPLETED"
+            else "http://schema.org/FailedActionStatus"
+        )
+        graph_entities.append({
+            "@id": act_id,
+            "@type": ["CreateAction", "prov:Activity"],
+            "name": f"Execute {rec.get('node_name', 'ServiceNode')} ({rec.get('node_id', idx)})",
+            "instrument": {"@id": wf_id},
+            "agent": {"@id": agent_id},
+            "startTime": rec.get("timestamp_utc", now_iso),
+            "actionStatus": action_status,
+            "prov:used": {
+                "nodeId": rec.get("node_id"),
+                "platform": rec.get("platform", ""),
+                "image": rec.get("image", ""),
+                "policy": rec.get("policy", policy_name),
+            },
+            "result": {
+                "sha256": rec.get("output_sha256", ""),
+                "contentSize": rec.get("output_bytes", 0),
+                "encodingFormat": "application/json",
+            },
+        })
+
+    root_dataset = {
+        "@id": "./",
+        "@type": "Dataset",
+        "name": workflow_name,
+        "datePublished": now_iso,
+        "conformsTo": {"@id": "https://w3id.org/ro/wfrun/provenance/0.1"},
+        "mainEntity": {"@id": wf_id},
+        "mentions": action_ids,
+        "hasPart": [{"@id": wf_id}],
+    }
+    metadata_desc = {
+        "@id": "ro-crate-metadata.json",
+        "@type": "CreativeWork",
+        "about": {"@id": "./"},
+        "conformsTo": {"@id": "https://w3id.org/ro/crate/1.1"},
+    }
+    workflow_entity = {
+        "@id": wf_id,
+        "@type": ["File", "SoftwareSourceCode", "ComputationalWorkflow", "prov:Plan"],
+        "name": workflow_name,
+        "programmingLanguage": {"@id": "https://docs.modular.com/mojo/"},
+        "sha256": workflow_sha256 or hashlib.sha256(
+            json.dumps({"nodes": nodes, "edges": edges}, sort_keys=True, default=str).encode("utf-8")
+        ).hexdigest(),
+        "ararat:placementPolicy": policy_name,
+        "ararat:nodeCount": len(nodes),
+        "ararat:hyperedgeCount": len(edges),
+    }
+
+    return {
+        "@context": [
+            "https://w3id.org/ro/crate/1.1/context",
+            {"prov": "http://www.w3.org/ns/prov#", "ararat": "https://github.com/kathiravelulab/ararat#"},
+        ],
+        "@graph": [metadata_desc, root_dataset, workflow_entity] + list(agents.values()) + graph_entities,
+    }
+
+
+def get_provenance_neo4j(driver):
+    """
+    Queries live Neo4j topology, policy, and immutable :ExecutionRecord lineage and returns
+    a Workflow Run RO-Crate JSON-LD provenance bundle alongside query latency.
+    """
+    t0 = time.perf_counter_ns()
+    with driver.session() as session:
+        nodes = [dict(r) for r in session.run(
+            "MATCH (n:ServiceNode) RETURN n.id AS id, n.name AS name, n.platform AS platform, n.image AS image, n.status AS status ORDER BY n.id"
+        )]
+        edges = [dict(r) for r in session.run(
+            "MATCH (s:ServiceNode)-[:OUTFLOW]->(e:Hyperedge)-[:INFLOW]->(d:ServiceNode) "
+            "RETURN e.id AS id, e.label AS label, e.is_blocking AS is_blocking, s.id AS source, collect(d.id) AS destinations ORDER BY e.id"
+        )]
+        records = [dict(r) for r in session.run(
+            "MATCH (r:ExecutionRecord) "
+            "RETURN r.node_id AS node_id, r.node_name AS node_name, r.worker_id AS worker_id, "
+            "r.status AS status, r.timestamp_utc AS timestamp_utc, r.output_sha256 AS output_sha256, "
+            "r.output_bytes AS output_bytes, r.platform AS platform, r.image AS image, r.policy AS policy "
+            "ORDER BY r.timestamp_utc, r.node_id"
+        )]
+        pol_rec = session.run(
+            "MATCH (p:ControlPolicy {id: 'active'}) RETURN p.policy AS policy"
+        ).single()
+    latency_ms = round((time.perf_counter_ns() - t0) / 1e6, 3)
+    pol_info = dict(pol_rec) if pol_rec is not None else {"policy": "LATENCY_FIRST"}
+    crate = build_rocrate_provenance(nodes, edges, records, pol_info)
+    crate["ararat:exportLatencyMs"] = latency_ms
+    return crate
+
+
+def make_handler(driver, api_token=None):
     class NorthboundHandler(BaseHTTPRequestHandler):
-        def _send_json(self, code, obj):
+        def _send_json(self, code, obj, content_type="application/json"):
             body = json.dumps(obj).encode("utf-8")
             self.send_response(code)
-            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
 
         def do_GET(self):
             if self.path == "/health":
-                self._send_json(200, {"status": "ok"})
+                self._send_json(200, {"status": "ok", "auth_enabled": bool(api_token)})
             elif self.path == "/policy":
                 self._send_json(200, get_policy_neo4j(driver))
+            elif self.path == "/provenance":
+                self._send_json(200, get_provenance_neo4j(driver), content_type="application/ld+json")
             elif self.path == "/topology":
                 with driver.session() as session:
                     nodes = [dict(r) for r in session.run(
@@ -201,6 +340,9 @@ def make_handler(driver):
         def do_POST(self):
             if self.path not in ("/hotswap", "/policy"):
                 self._send_json(404, {"error": "Not found"})
+                return
+            if not check_bearer_auth(self.headers, api_token):
+                self._send_json(401, {"error": "Unauthorized: valid Bearer token required."})
                 return
             length = int(self.headers.get("Content-Length", "0"))
             raw = self.rfile.read(length)
@@ -234,6 +376,7 @@ def main():
     parser = argparse.ArgumentParser(description="Ararat Northbound HTTP Control Interface")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8080)
+    parser.add_argument("--api-token", default=os.getenv("ARARAT_API_TOKEN", ""))
     args = parser.parse_args()
 
     from neo4j import GraphDatabase
@@ -245,8 +388,9 @@ def main():
         raise RuntimeError("NEO4J_PASSWORD environment variable must be set.")
 
     driver = GraphDatabase.driver(uri, auth=(user, password))
-    server = HTTPServer((args.host, args.port), make_handler(driver))
-    print(f"[Northbound API] Listening on http://{args.host}:{args.port} (Neo4j={uri})")
+    api_token = args.api_token.strip() or None
+    server = HTTPServer((args.host, args.port), make_handler(driver, api_token=api_token))
+    print(f"[Northbound API] Listening on http://{args.host}:{args.port} (Neo4j={uri}, auth={'enabled' if api_token else 'disabled'})")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
