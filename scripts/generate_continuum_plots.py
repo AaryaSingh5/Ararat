@@ -68,15 +68,15 @@ def make_placement_figure(cont, out_dir):
     ax1.plot(x, y_fg, color="#1f77b4", linestyle="-", marker="o", markevery=4, markersize=4.5, linewidth=1.8,
              label=f"Fine-Grained ({spill['fg_final_mean_lat_ms']:.1f} ms)")
 
-    ax1.text(6.8, 61.5, "Edge Tier\n(12/12)", ha="center", va="top", fontsize=6.8, color="#1f77b4")
-    ax1.text(20.5, 61.5, "Fog Spillover\n(16/16)", ha="center", va="top", fontsize=6.8, color="#b25900")
-    ax1.text(30.2, 61.5, "Cloud\n(4)", ha="center", va="top", fontsize=6.8, color="#b02020")
+    ax1.text(6.8, 69.5, "Edge Tier\n(12/12)", ha="center", va="top", fontsize=6.8, color="#1f77b4")
+    ax1.text(20.5, 69.5, "Fog Spillover\n(16/16)", ha="center", va="top", fontsize=6.8, color="#b25900")
+    ax1.text(30.2, 69.5, "Cloud\n(4)", ha="center", va="top", fontsize=6.8, color="#b02020")
 
     ax1.set_xlabel("Sequential Service Request Index ($k$)")
     ax1.set_ylabel("Cumulative Mean Link Latency (ms)")
     ax1.set_title("(a) 3-Tier Continuum Placement & Spillover")
     ax1.set_xlim(0.5, 32.5)
-    ax1.set_ylim(0, 66)
+    ax1.set_ylim(0, 73)
     ax1.set_xticks([1, 8, 12, 20, 28, 32])
     ax1.grid(True)
     ax1.legend(loc="center right", bbox_to_anchor=(0.98, 0.45), framealpha=0.95, fontsize=6.8)
@@ -98,7 +98,7 @@ def make_placement_figure(cont, out_dir):
     ax2.set_ylabel("Execution Latency (ms, log scale)")
     ax2.set_title("(b) Compiled Mojo Heuristic Scaling")
     ax2.set_xticks([12, 100, 250, 500])
-    ax2.set_ylim(2e-5, 80.0)
+    ax2.set_ylim(2e-5, 450.0)
     ax2.grid(True, which="both", axis="y")
     ax2.grid(True, axis="x")
     ax2.legend(loc="upper left", framealpha=0.95, fontsize=6.6)
@@ -227,7 +227,7 @@ def make_control_plane_figure(cont, out_dir):
     ax4.set_title("(d) Multi-Stream LFP Uplink Scaling")
     ax4.grid(True, which="both", axis="y")
     ax4.grid(True, axis="x")
-    ax4.legend(loc="center right", bbox_to_anchor=(0.98, 0.34), fontsize=6.3, framealpha=0.95)
+    ax4.legend(loc="center right", bbox_to_anchor=(0.98, 0.50), fontsize=6.3, framealpha=0.95)
 
     plt.tight_layout()
     out_path = os.path.join(out_dir, "continuum_control_plane.pdf")
