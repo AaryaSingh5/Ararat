@@ -10,9 +10,10 @@ struct ServiceLauncher:
     def __init__(out self):
         pass
 
-    def launch_container(mut self, platform: String, image: String, params: String) raises:
+    def launch_container(mut self, platform: String, image: String, params: String) raises -> String:
         """
         Launches a service safely using argument lists without shell=True to prevent command injection.
+        Captures and returns a trimmed stdout summary for control-plane provenance.
         """
         var subprocess = Python.import_module("subprocess")
         var shlex = Python.import_module("shlex")
@@ -43,19 +44,26 @@ struct ServiceLauncher:
         var max_retries = 3
         var attempt = 0
         var success = False
+        var captured_out = String("")
         
         while attempt < max_retries and not success:
             attempt += 1
             try:
                 if attempt > 1:
                     print("   [Launcher] Retry attempt " + String(attempt) + "/" + String(max_retries) + " for " + image)
-                subprocess.run(cmd_list, shell=False, check=True)
+                var proc = subprocess.run(cmd_list, shell=False, check=True, capture_output=True, text=True)
+                var py_str = proc.stdout.strip()
+                var py_out = String(py_str)
+                if py_out != "":
+                    print(py_out)
+                captured_out = String(py_str[:256])
                 print("   [Launcher] Service execution completed successfully.")
                 success = True
             except err:
                 if attempt == max_retries:
                     print("   [Launcher] ERROR: All " + String(max_retries) + " attempts failed for " + image + ": " + String(err))
                     raise Error(String(err))
+        return captured_out
 
 
 

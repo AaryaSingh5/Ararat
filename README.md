@@ -85,13 +85,14 @@ Ararat/
 │   └── optimization/   # FineGrainedHeuristic, CoarseGrainedHeuristic, BandwidthAllocator
 ├── scripts/
 │   ├── run_benchmarks.py            # Live Neo4j & PostgreSQL empirical benchmark suite
+│   ├── northbound_api.py            # Northbound HTTP API for live topology & hot-swaps
 │   ├── mininet_topo.py              # Mininet 12-node network emulation (100 Mbps, 10 ms tc)
 │   ├── evaluation_metrics.csv       # Empirical benchmark metrics exported for plotting
 │   ├── generate_plots.py            # 4-panel evaluation figure generator
 │   ├── bayesian_optimizer.py        # GP-UCB stimulation parameter optimizer
 │   ├── feature_extractor.py         # LFP gamma-band biomarker extractor
 │   ├── stimulator.py                # Pulse delivery agent
-│   └── neuromod-pm/                 # Dockerized neural plant model (30 kHz LFP generator)
+│   └── neuromod-pm/                 # Dockerized neural plant model (python:3.12-slim + plant_model.py)
 ├── workflows/          # YAML-based DHG workflow definitions
 ├── tests/              # Automated Python test suite (tests/test_all.py)
 ├── main.mojo           # CLI runner supporting --backend memory|neo4j

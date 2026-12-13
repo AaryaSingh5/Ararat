@@ -6,6 +6,16 @@ from src.core.workflow_node import WorkflowNode
 from src.core.hyperedge import Hyperedge
 
 
+def _is_feedback_edge(edge: Hyperedge) -> Bool:
+    """
+    Returns True if a hyperedge closes a cycle by targeting any node with id <= source_id.
+    """
+    for j in range(len(edge.destination_ids)):
+        if edge.destination_ids[j] <= edge.source_id:
+            return True
+    return False
+
+
 struct Neo4jOrchestrator:
     """
     Stateless, database-driven orchestrator for Ararat.
@@ -50,8 +60,10 @@ struct Neo4jOrchestrator:
 
     def initialize_workflow(self, nodes: List[WorkflowNode], edges: List[Hyperedge]) raises:
         """
-        Persists a DHG workflow (ServiceNodes and intermediate Hyperedge vertices) into Neo4j
-        and initializes all node statuses to PENDING and hyperedge statuses to IDLE.
+        Persists a DHG workflow (ServiceNodes and intermediate Hyperedge vertices) into Neo4j.
+        Initializes all ServiceNodes to PENDING, forward hyperedges to IDLE, and cycle-closing
+        feedback hyperedges (dst <= src) to ACTIVE (is_feedback=true) so closed-loop workflows
+        bootstrap without deadlocking the entry node.
         """
         self.ensure_indexes()
         var session = self.driver.session()
@@ -72,8 +84,8 @@ struct Neo4jOrchestrator:
             session.run(create_node_q, params)
 
         var create_edge_q = (
-            "CREATE (:Hyperedge {id: $id, label: $label, status: 'IDLE', "
-            "is_blocking: $is_blocking, ack_status: 'NONE'})"
+            "CREATE (:Hyperedge {id: $id, label: $label, status: $status, "
+            "is_blocking: $is_blocking, is_feedback: $is_feedback, ack_status: 'NONE'})"
         )
         var link_out_q = (
             "MATCH (src:ServiceNode {id: $src}), (e:Hyperedge {id: $eid}) "
@@ -85,10 +97,14 @@ struct Neo4jOrchestrator:
         )
         for i in range(len(edges)):
             var edge = edges[i].copy()
+            var is_fb = _is_feedback_edge(edge)
+            var init_status = String("ACTIVE") if is_fb else String("IDLE")
             var eparams = Python.dict()
             eparams["id"] = edge.id
             eparams["label"] = edge.label
+            eparams["status"] = init_status
             eparams["is_blocking"] = edge.is_blocking
+            eparams["is_feedback"] = is_fb
             session.run(create_edge_q, eparams)
 
             var oparams = Python.dict()
@@ -124,8 +140,8 @@ struct Neo4jOrchestrator:
         var tx = session.begin_transaction()
         tx.run("MATCH (e:Hyperedge) DETACH DELETE e")
         var create_edge_q = (
-            "CREATE (:Hyperedge {id: $id, label: $label, status: 'IDLE', "
-            "is_blocking: $is_blocking, ack_status: 'NONE'})"
+            "CREATE (:Hyperedge {id: $id, label: $label, status: $status, "
+            "is_blocking: $is_blocking, is_feedback: $is_feedback, ack_status: 'NONE'})"
         )
         var link_out_q = (
             "MATCH (src:ServiceNode {id: $src}), (e:Hyperedge {id: $eid}) "
@@ -137,10 +153,14 @@ struct Neo4jOrchestrator:
         )
         for i in range(len(new_edges)):
             var edge = new_edges[i].copy()
+            var is_fb = _is_feedback_edge(edge)
+            var init_status = String("ACTIVE") if is_fb else String("IDLE")
             var eparams = Python.dict()
             eparams["id"] = edge.id
             eparams["label"] = edge.label
+            eparams["status"] = init_status
             eparams["is_blocking"] = edge.is_blocking
+            eparams["is_feedback"] = is_fb
             tx.run(create_edge_q, eparams)
 
             var oparams = Python.dict()
@@ -219,8 +239,8 @@ struct Neo4jOrchestrator:
         """
         Executes a single pass of the stateless orchestration query:
         1. Atomically claim a PENDING ServiceNode whose incoming dependencies are satisfied.
-        2. Execute the service implementation using the ServiceLauncher.
-        3. Update node context and propagate outbound hyperedge states (sync vs async).
+        2. Execute the service implementation using the ServiceLauncher and capture stdout.
+        3. Persist output context, propagate outbound hyperedges, and reset loop iterations on feedback.
         """
         var session = self.driver.session()
         var record = self.claim_next_ready_node(session, worker_id, worker_slot)
@@ -234,9 +254,10 @@ struct Neo4jOrchestrator:
             print("   [Control Plane] Executing on platform: " + platform + " with image: " + image)
 
             try:
+                var output = String("COMPLETED_LOCAL")
                 if platform != "" and image != "":
-                    self.launcher.launch_container(platform, image, "")
-                self._mark_node_completed(session, node_id, "COMPLETED_OK")
+                    output = self.launcher.launch_container(platform, image, "")
+                self._mark_node_completed(session, node_id, output)
                 session.close()
                 return True
             except:
@@ -303,6 +324,8 @@ struct Neo4jOrchestrator:
         """
         Marks a node as COMPLETED, persists output context, and activates outbound hyperedges
         differentiating synchronous (blocking ACK) and asynchronous (thin edge) semantics.
+        When activating a cycle-closing feedback edge, resets completed cycle vertices back to
+        PENDING and non-feedback cycle hyperedges back to IDLE for the next loop iteration.
         """
         var complete_query = (
             "MATCH (n:ServiceNode {id: $node_id}) "
@@ -311,7 +334,8 @@ struct Neo4jOrchestrator:
             "MATCH (n)-[:OUTFLOW]->(edge:Hyperedge) "
             "SET edge.status = 'ACTIVE', "
             "    edge.ack_status = CASE WHEN edge.is_blocking THEN 'CONFIRMED' ELSE 'ASYNC_EMITTED' END "
-            "RETURN edge.label AS label, edge.is_blocking AS is_blocking, edge.ack_status AS ack_status"
+            "RETURN edge.id AS eid, edge.label AS label, edge.is_blocking AS is_blocking, "
+            "       edge.is_feedback AS is_feedback, edge.ack_status AS ack_status"
         )
         var parameters = Python.dict()
         parameters["node_id"] = node_id
@@ -321,10 +345,24 @@ struct Neo4jOrchestrator:
         var result = session.run(complete_query, parameters)
         var records = builtins.list(result)
         print("   [Control Plane] Node " + String(node_id) + " marked COMPLETED.")
+        var triggered_feedback = False
         for i in range(len(records)):
             var record = records[i]
             var mode = String("Sync ACK") if Bool(record["is_blocking"]) else String("Async Thin Edge")
             print("   [" + mode + "] Activated Outbound Hyperedge: " + String(record["label"]) + " (" + String(record["ack_status"]) + ")")
+            if record["is_feedback"] is not None and Bool(record["is_feedback"]):
+                triggered_feedback = True
+
+        if triggered_feedback:
+            var reset_loop_q = (
+                "MATCH (n:ServiceNode) WHERE n.status = 'COMPLETED' "
+                "SET n.status = 'PENDING' "
+                "WITH count(n) AS reset_cnt "
+                "MATCH (e:Hyperedge) WHERE coalesce(e.is_feedback, false) = false "
+                "SET e.status = 'IDLE', e.ack_status = 'NONE'"
+            )
+            session.run(reset_loop_q)
+            print("   [Feedback Loop] Reset cycle vertices to PENDING for next closed-loop iteration.")
 
     def _mark_node_failed(self, session: PythonObject, node_id: Int) raises:
         """

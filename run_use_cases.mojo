@@ -5,6 +5,7 @@ from src.controller.sdn import AraratOrchestrator
 from src.infra.parser import WorkflowParser
 from src.sim.topology import EuropeanCoreTopology
 from src.optimization.heuristics import FineGrainedHeuristic, CoarseGrainedHeuristic, reserve_resources
+from src.optimization.bandwidth_allocation import BandwidthAllocator
 from src.core.service import Service
 from std.python import Python
 from main import run_workflow
@@ -141,6 +142,7 @@ def run_neo4j_sim() raises:
         var topo = EuropeanCoreTopology()
         var fg = FineGrainedHeuristic()
         var cg = CoarseGrainedHeuristic()
+        var bw_alloc = BandwidthAllocator()
 
         var node_query = (
             "CREATE (n:NetworkNode {id: $id, name: $name, cpu_capacity: $cpu_cap, "
@@ -181,6 +183,13 @@ def run_neo4j_sim() raises:
         var t_start = py_time.perf_counter()
         var s_placed_id = fg.allocate_service(topo.nodes, topo.links, sensing_service)
         _ = reserve_resources(topo.nodes, s_placed_id, sensing_service)
+        var req_bw_a = bw_alloc.calculate_required_bandwidth(sensing_service.bandwidth_required, 1.1)
+        var bw_ok_a = False
+        for li in range(len(topo.links)):
+            if topo.links[li].source_id == s_placed_id:
+                bw_ok_a = bw_alloc.allocate_bandwidth(topo.links, s_placed_id, topo.links[li].dest_id, req_bw_a)
+                if bw_ok_a:
+                    break
         var c_placed_id = fg.allocate_service(topo.nodes, topo.links, controller_service)
         _ = reserve_resources(topo.nodes, c_placed_id, controller_service)
         var t_end = py_time.perf_counter()
@@ -194,7 +203,7 @@ def run_neo4j_sim() raises:
         var london_score = fg.score_node(EuropeanCoreTopology().nodes[0], topo.links)
 
         print("   [Network-Aware Placement] FineGrainedHeuristic resolved optimal edge nodes in " + String(alloc_latency_ms) + " ms:")
-        print("      -> Service Node A (ID: 0) mapped to NetworkNode " + String(s_placed_id) + " (" + s_city + ", S=" + String(s_score) + " vs London S=" + String(london_score) + ")")
+        print("      -> Service Node A (ID: 0) mapped to NetworkNode " + String(s_placed_id) + " (" + s_city + ", S=" + String(s_score) + " vs London S=" + String(london_score) + ", bw_reserved=" + String(bw_ok_a) + ")")
         print("      -> Service Node B (ID: 1) mapped to NetworkNode " + String(c_placed_id) + " (" + c_city + ") after resource deduction")
         print("      -> CoarseGrainedHeuristic baseline selected Node " + String(cg_id) + " (latency/bandwidth agnostic)")
 

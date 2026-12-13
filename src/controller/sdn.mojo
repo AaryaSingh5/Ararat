@@ -101,7 +101,7 @@ struct AraratOrchestrator:
             var execution_success = True
             if node.platform != "":
                 try:
-                    self.launcher.launch_container(node.platform, node.image, "")
+                    _ = self.launcher.launch_container(node.platform, node.image, "")
                     self.node_status[node.id] = "COMPLETED"
                 except err:
                     print("   [Orchestrator] ERROR: Service execution failed for Node " + String(node.id) + ": " + String(err))

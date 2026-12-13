@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""
+Lightweight Northbound HTTP Control Interface for Ararat.
+Exposes REST endpoints backed by Neo4j to inspect live DHG topologies
+and commit atomic zero-downtime hyperedge hot-swaps at runtime.
+
+Usage:
+    NEO4J_PASSWORD=araratbench python3 scripts/northbound_api.py --port 8080
+"""
+
+import argparse
+import json
+import os
+import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+
+def validate_hotswap_payload(payload):
+    """
+    Validates a Northbound POST /hotswap JSON payload.
+    Returns (True, None) on success or (False, error_message) on failure.
+    """
+    if not isinstance(payload, dict) or "edges" not in payload:
+        return False, "Payload must be a JSON object containing an 'edges' list."
+    edges = payload["edges"]
+    if not isinstance(edges, list) or len(edges) == 0:
+        return False, "'edges' must be a non-empty list."
+    seen_ids = set()
+    for idx, edge in enumerate(edges):
+        if not isinstance(edge, dict):
+            return False, f"Edge at index {idx} must be an object."
+        for req in ("id", "label", "source", "destinations"):
+            if req not in edge:
+                return False, f"Edge at index {idx} is missing required field '{req}'."
+        if not isinstance(edge["id"], int) or not isinstance(edge["source"], int):
+            return False, f"Edge at index {idx} must have integer 'id' and 'source'."
+        if edge["id"] in seen_ids:
+            return False, f"Duplicate hyperedge id: {edge['id']}."
+        seen_ids.add(edge["id"])
+        dests = edge["destinations"]
+        if not isinstance(dests, list) or len(dests) == 0 or not all(isinstance(d, int) for d in dests):
+            return False, f"Edge at index {idx} must have a non-empty list of integer 'destinations'."
+    return True, None
+
+
+def apply_hotswap_neo4j(driver, edges):
+    """
+    Atomically replaces :Hyperedge vertices and :OUTFLOW/:INFLOW relationships in Neo4j.
+    """
+    t0 = time.perf_counter_ns()
+    with driver.session() as session:
+        tx = session.begin_transaction()
+        tx.run("MATCH (e:Hyperedge) DETACH DELETE e")
+        for edge in edges:
+            src = int(edge["source"])
+            dests = [int(d) for d in edge["destinations"]]
+            is_fb = any(d <= src for d in dests)
+            init_status = "ACTIVE" if is_fb else "IDLE"
+            is_blocking = bool(edge.get("is_blocking", True))
+            tx.run(
+                "CREATE (:Hyperedge {id: $id, label: $label, status: $status, "
+                "is_blocking: $is_blocking, is_feedback: $is_feedback, ack_status: 'NONE'})",
+                id=int(edge["id"]),
+                label=str(edge["label"]),
+                status=init_status,
+                is_blocking=is_blocking,
+                is_feedback=is_fb,
+            )
+            tx.run(
+                "MATCH (s:ServiceNode {id: $src}), (e:Hyperedge {id: $eid}) CREATE (s)-[:OUTFLOW]->(e)",
+                src=src,
+                eid=int(edge["id"]),
+            )
+            for d in dests:
+                tx.run(
+                    "MATCH (e:Hyperedge {id: $eid}), (dst:ServiceNode {id: $dst}) CREATE (e)-[:INFLOW]->(dst)",
+                    eid=int(edge["id"]),
+                    dst=d,
+                )
+        tx.commit()
+    return round((time.perf_counter_ns() - t0) / 1e6, 3)
+
+
+def make_handler(driver):
+    class NorthboundHandler(BaseHTTPRequestHandler):
+        def _send_json(self, code, obj):
+            body = json.dumps(obj).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            if self.path == "/health":
+                self._send_json(200, {"status": "ok"})
+            elif self.path == "/topology":
+                with driver.session() as session:
+                    nodes = [dict(r) for r in session.run(
+                        "MATCH (n:ServiceNode) RETURN n.id AS id, n.name AS name, n.status AS status, n.last_output AS last_output ORDER BY n.id"
+                    )]
+                    edges = [dict(r) for r in session.run(
+                        "MATCH (s:ServiceNode)-[:OUTFLOW]->(e:Hyperedge)-[:INFLOW]->(d:ServiceNode) "
+                        "RETURN e.id AS id, e.label AS label, e.status AS status, e.is_blocking AS is_blocking, "
+                        "s.id AS source, collect(d.id) AS destinations ORDER BY e.id"
+                    )]
+                self._send_json(200, {"nodes": nodes, "edges": edges})
+            else:
+                self._send_json(404, {"error": "Not found"})
+
+        def do_POST(self):
+            if self.path != "/hotswap":
+                self._send_json(404, {"error": "Not found"})
+                return
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length)
+            try:
+                payload = json.loads(raw.decode("utf-8"))
+            except Exception as exc:
+                self._send_json(400, {"error": f"Invalid JSON: {exc}"})
+                return
+            ok, err = validate_hotswap_payload(payload)
+            if not ok:
+                self._send_json(400, {"error": err})
+                return
+            latency_ms = apply_hotswap_neo4j(driver, payload["edges"])
+            self._send_json(200, {"status": "swapped", "hyperedges": len(payload["edges"]), "latency_ms": latency_ms})
+
+        def log_message(self, fmt, *args):
+            return
+
+    return NorthboundHandler
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Ararat Northbound HTTP Control Interface")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8080)
+    args = parser.parse_args()
+
+    from neo4j import GraphDatabase
+
+    uri = os.getenv("NEO4J_URI", "bolt://localhost:7687")
+    user = os.getenv("NEO4J_USER", "neo4j")
+    password = os.getenv("NEO4J_PASSWORD", "")
+    if not password:
+        raise RuntimeError("NEO4J_PASSWORD environment variable must be set.")
+
+    driver = GraphDatabase.driver(uri, auth=(user, password))
+    server = HTTPServer((args.host, args.port), make_handler(driver))
+    print(f"[Northbound API] Listening on http://{args.host}:{args.port} (Neo4j={uri})")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+        driver.close()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,15 +1,14 @@
 # Ararat User Guide
 
-This guide details how to create and manage custom Directed Hypergraph (DHG) topologies for your simulations in Ararat. Ararat natively supports defining these topologies either through human-readable **YAML** definitions or via programmatic initialization in **Mojo**. 
+This guide details how to create and manage custom Directed Hypergraph (DHG) topologies in Ararat through declarative **YAML** definitions, programmatic **Mojo** APIs, and the **Neo4j** control plane.
 
 ## 1. YAML-Driven Automation (Recommended)
 
-The YAML-driven approach allows domain researchers to configure nodes and complex hyperedges without touching any underlying code. The `WorkflowParser` reads the YAML file, validates schema definitions, unique IDs, platform options, and path safety, and instantiates the required objects into the Ararat Orchestrator.
+`WorkflowParser` reads a YAML workflow file, validates schema structure, unique IDs, supported platforms, and image name safety, and instantiates `WorkflowNode` and `Hyperedge` objects.
 
 ### Step 1: Defining the YAML Schema
-Create a `.yaml` file within the `workflows/` directory. Your file must specify the global workflow name alongside two primary lists: `nodes` and `edges`.
+Create a `.yaml` file in `workflows/` specifying `workflow_name`, `nodes`, and `edges`:
 
-Here is an example `neuromodulation.yaml` structure:
 ```yaml
 workflow_name: Closed-Loop Neuromodulation
 nodes:
@@ -18,9 +17,17 @@ nodes:
     platform: docker
     image: kathiravelulab/neuromod-pm:latest
   - id: 1
-    name: Bayesian Optimizer (CTL)
+    name: Feature Extractor
+    platform: local
+    image: scripts/feature_extractor.py
+  - id: 2
+    name: Controller (CTL)
     platform: local
     image: scripts/bayesian_optimizer.py
+  - id: 3
+    name: Stimulator Agent
+    platform: local
+    image: scripts/stimulator.py
 edges:
   - id: 1
     label: NEURAL_RECORDING
@@ -29,37 +36,61 @@ edges:
       - 1
     is_blocking: 1
   - id: 2
-    label: STIMULATION_PARAMS
+    label: BIOMARKERS
     source: 1
+    destinations:
+      - 2
+    is_blocking: 1
+  - id: 3
+    label: STIMULATION_COMMAND
+    source: 2
+    destinations:
+      - 3
+    is_blocking: 1
+  - id: 4
+    label: FEEDBACK_LOOP
+    source: 3
     destinations:
       - 0
     is_blocking: 1
 ```
 
-* `platform`: Allows you to map execution to standard operating systems (`local`) or container runtimes (`docker`, `singularity`).
-* `is_blocking`: Setting this to `1` creates a synchronous link (the orchestrator blocks until an ACK is received), whereas `0` yields an asynchronous, fire-and-forget telemetry stream.
+- `platform`: Target runtime (`local`, `docker`, or `singularity`).
+- `is_blocking`: `1` marks a synchronous edge (`CONFIRMED` ACK semantics); `0` marks an asynchronous thin edge (`ASYNC_EMITTED`).
 
-### Step 2: Instantiation in Mojo
-Use the parser to load the workflow and bootstrap the Orchestrator with zero-code logic mapping:
+### Step 2: Instantiation in Mojo (In-Memory or Neo4j)
+Use `WorkflowParser.load_from_yaml` (which returns a 2-tuple indexed by `[0]` and `[1]`):
 
 ```mojo
 from src.infra.parser import WorkflowParser
 from src.controller.sdn import AraratOrchestrator
 
-var parser = WorkflowParser()
-var workflow_data = parser.load_from_yaml("workflows/neuromodulation.yaml")
+def run_local() raises:
+    var parser = WorkflowParser()
+    var workflow_data = parser.load_from_yaml("workflows/neuromodulation.yaml")
 
-var orchestrator = AraratOrchestrator()
-orchestrator.initialize_workflow(workflow_data.0, workflow_data.1)
-orchestrator.run_simulation(10)
+    var orchestrator = AraratOrchestrator()
+    orchestrator.initialize_workflow(workflow_data[0], workflow_data[1])
+    orchestrator.run_simulation(10)
+```
+
+To execute directly against Neo4j and perform runtime hot-swapping:
+
+```mojo
+from src.controller.neo4j_orchestrator import Neo4jOrchestrator
+
+def run_neo4j() raises:
+    var neo = Neo4jOrchestrator("bolt://localhost:7687", "neo4j", "araratbench")
+    neo.initialize_workflow_from_yaml("workflows/neuromodulation.yaml")
+    for i in range(4):
+        _ = neo.run_orchestration_loop("worker-0", i)
+    neo.hot_swap_from_yaml("workflows/dynamic_update.yaml")
+    neo.close()
 ```
 
 ## 2. Programmatic Initialization (Mojo API)
 
-If dynamically rendering topologies internally, you can construct `WorkflowNode` and `Hyperedge` primitives directly in Mojo. This leverages the strict memory ownership models to guarantee concurrent thread safety.
-
-### Direct Instantiation
-You must manually wrap components into lists and explicitly transfer ownership limits via reference syntax (`^`).
+You can construct `WorkflowNode` and `Hyperedge` primitives directly in Mojo using explicit ownership transfer (`^`):
 
 ```mojo
 from src.core.workflow_node import WorkflowNode
@@ -67,26 +98,25 @@ from src.core.hyperedge import Hyperedge
 from src.controller.sdn import AraratOrchestrator
 from std.collections import List
 
-var orchestrator = AraratOrchestrator()
+def run_api() raises:
+    var orchestrator = AraratOrchestrator()
 
-# Initialize decoupled Nodes
-var sensing_node = WorkflowNode(0, "Sensing Agent")
-var controller_node = WorkflowNode(1, "Controller Node")
+    var sensing_node = WorkflowNode(0, "Sensing Agent")
+    var controller_node = WorkflowNode(1, "Controller Node")
+    var nodes = List[WorkflowNode]()
+    nodes.append(sensing_node^)
+    nodes.append(controller_node^)
 
-var nodes = List[WorkflowNode](sensing_node^, controller_node^)
+    var dests = List[Int]()
+    dests.append(1)
+    var h_edge = Hyperedge(0, "TELEMETRY_SYNC", 0, dests, True)
+    var edges = List[Hyperedge]()
+    edges.append(h_edge^)
 
-# Create a Directed Hyperedge targeting multiple destinations
-var dests = List[Int](1)
-var h_edge = Hyperedge(
-    id=0, 
-    label="TELEMETRY_SYNC", 
-    source_id=0, 
-    destination_ids=dests, 
-    is_blocking=True  # Ensure synchronous feedback loop compliance
-)
-var edges = List[Hyperedge](h_edge^)
-
-# Bootstrap Control Plane
-orchestrator.initialize_workflow(nodes, edges)
-orchestrator.run_simulation(10)
+    orchestrator.initialize_workflow(nodes^, edges^)
+    orchestrator.run_simulation(10)
 ```
+
+## 3. Northbound HTTP Control Interface
+
+When Neo4j is running, `scripts/northbound_api.py` exposes `GET /health`, `GET /topology`, and `POST /hotswap` to inspect workflow state and commit atomic hyperedge updates over HTTP without restarting workers.

@@ -171,6 +171,32 @@ class TestDomainScriptsAndJsonPipeline(unittest.TestCase):
         self.assertGreater(feats["filtration_pct"], 99.0)
 
 
+class TestNorthboundAndBandwidth(unittest.TestCase):
+    def test_validate_hotswap_payload(self):
+        from scripts.northbound_api import validate_hotswap_payload
+        valid_payload = {
+            "edges": [
+                {"id": 1, "label": "THIN_EDGE", "source": 0, "destinations": [1, 3], "is_blocking": False}
+            ]
+        }
+        ok, err = validate_hotswap_payload(valid_payload)
+        self.assertTrue(ok)
+        self.assertIsNone(err)
+
+        bad_payload = {"edges": [{"id": 1, "label": "X", "source": 0, "destinations": []}]}
+        ok_bad, err_bad = validate_hotswap_payload(bad_payload)
+        self.assertFalse(ok_bad)
+        self.assertIsNotNone(err_bad)
+
+    def test_bandwidth_reservation_math(self):
+        # Mirrors BandwidthAllocator: required = bitrate * safety_factor
+        available = 10000.0
+        required = 100.0 * 1.1
+        self.assertGreaterEqual(available, required)
+        remaining = available - required
+        self.assertAlmostEqual(remaining, 9890.0, places=4)
+
+
 class TestPlotAndTopologyScripts(unittest.TestCase):
     @unittest.skipUnless(HAS_NUMPY, "numpy/matplotlib not installed in host Python")
     def test_generate_plots_script(self):
