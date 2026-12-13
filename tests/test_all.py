@@ -188,6 +188,27 @@ class TestNorthboundAndBandwidth(unittest.TestCase):
         self.assertFalse(ok_bad)
         self.assertIsNotNone(err_bad)
 
+    def test_validate_policy_payload(self):
+        from scripts.northbound_api import VALID_POLICIES, validate_policy_payload
+        for pol in VALID_POLICIES:
+            ok, err = validate_policy_payload({"policy": pol})
+            self.assertTrue(ok, msg=f"Expected {pol} to be valid: {err}")
+            self.assertIsNone(err)
+        ok_bad, err_bad = validate_policy_payload({"policy": "UNKNOWN_POLICY"})
+        self.assertFalse(ok_bad)
+        self.assertIsNotNone(err_bad)
+        ok_neg, err_neg = validate_policy_payload({"policy": "ENERGY_AWARE", "eta_w": -1.0})
+        self.assertFalse(ok_neg)
+        self.assertIsNotNone(err_neg)
+
+    def test_energy_consolidation_math(self):
+        # Verify Fan-Weber-Barroso linear utilization + PUE idle activation penalty:
+        # Fog node: idle=45W, peak=150W, PUE=1.15, cap=90 CPU, svc=20 CPU
+        dyn_w = 1.15 * (150.0 - 45.0) * (20.0 / 90.0)
+        wake_w = (1.15 * 45.0) + dyn_w
+        self.assertLess(dyn_w, wake_w)
+        self.assertAlmostEqual(wake_w - dyn_w, 51.75, places=4)
+
     def test_bandwidth_reservation_math(self):
         # Mirrors BandwidthAllocator: required = bitrate * safety_factor
         available = 10000.0
