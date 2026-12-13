@@ -1,4 +1,6 @@
-# Ararat: Neo4j-Native Software-Defined DHG Workflow Orchestrator
+# Ararat
+
+**Neo4j-Native Software-Defined DHG Workflow Orchestrator**
 
 **Ararat** is a general-purpose orchestration framework for **Software-Defined Workflows (SDW)**. Implemented in **Mojo** (`0.26.3`, via `pixi.lock`) and integrated natively with **Neo4j** (`5.x`), Ararat models workflows as **Directed Hypergraphs (DHG)** to coordinate distributed closed-loop systems (such as peripheral neuromodulation control loops) across edge-cloud topologies.
 
