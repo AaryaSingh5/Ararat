@@ -1,28 +1,45 @@
-import sys
+from std import sys
+from std.python import Python
 from src.controller.sdn import AraratOrchestrator
+from src.controller.neo4j_orchestrator import Neo4jOrchestrator
 from src.infra.parser import WorkflowParser
 
-def run_workflow(yaml_path: String, iterations: Int = 5) raises:
+
+def run_workflow(yaml_path: String, iterations: Int = 5, backend: String = "memory") raises:
     """
     Utility function to load and execute a user-developed workflow safely.
-    This is exported and can be imported by other scripts using 'from main import run_workflow'.
+    Supports both the in-memory orchestrator ('memory') and the Neo4j graph state machine ('neo4j').
     """
-    from std.python import Python
     var os = Python.import_module("os")
-    
+
     if not (yaml_path.endswith(".yaml") or yaml_path.endswith(".yml")):
         raise Error("[Security Error] Workflow file must have a .yaml or .yml extension: " + yaml_path)
 
     if not os.path.exists(yaml_path):
         raise Error("[Error] Specified workflow file does not exist: " + yaml_path)
 
-    print("[Ararat Framework] Initializing workflow execution...")
+    print("[Ararat Framework] Initializing workflow execution (backend=" + backend + ")...")
+
+    if backend == "neo4j":
+        var uri = String(os.getenv("NEO4J_URI", "bolt://localhost:7687"))
+        var user = String(os.getenv("NEO4J_USER", "neo4j"))
+        var password = String(os.getenv("NEO4J_PASSWORD", ""))
+        if password == "":
+            raise Error("[Configuration Error] NEO4J_PASSWORD environment variable must be set for neo4j backend.")
+        var neo = Neo4jOrchestrator(uri, user, password)
+        neo.initialize_workflow_from_yaml(yaml_path)
+        for _ in range(iterations):
+            if not neo.run_orchestration_loop("cli-worker"):
+                break
+        neo.close()
+        return
+
     var parser = WorkflowParser()
     var orchestrator = AraratOrchestrator()
-    
+
     var nodes = parser.load_nodes_from_yaml(yaml_path)
     var edges = parser.load_edges_from_yaml(yaml_path)
-    
+
     orchestrator.initialize_workflow(nodes^, edges^)
     orchestrator.run_simulation(iterations)
 
@@ -34,19 +51,28 @@ def main() raises:
         print(" Ararat Software-Defined Workflow Framework")
         print("====================================================")
         print("Usage:")
-        print("  pixi run mojo main.mojo <workflow_yaml_path> [--iterations <N>]")
+        print("  pixi run mojo main.mojo <workflow_yaml_path> [--iterations <N>] [--backend memory|neo4j]")
         print("\nExample:")
-        print("  pixi run mojo main.mojo workflows/neuromodulation.yaml --iterations 5")
+        print("  pixi run mojo main.mojo workflows/neuromodulation.yaml --iterations 5 --backend neo4j")
         print("====================================================")
         return
 
     var yaml_path = args[1]
     var iterations = 5
-    
-    if len(args) >= 4 and args[2] == "--iterations":
-        try:
-            iterations = atol(args[3])
-        except:
-            print("[Warning] Invalid iteration count format. Defaulting to 5.")
-            
-    run_workflow(yaml_path, iterations)
+    var backend = String("memory")
+
+    var idx = 2
+    while idx < len(args):
+        if args[idx] == "--iterations" and idx + 1 < len(args):
+            try:
+                iterations = atol(args[idx + 1])
+            except:
+                print("[Warning] Invalid iteration count format. Defaulting to 5.")
+            idx += 2
+        elif args[idx] == "--backend" and idx + 1 < len(args):
+            backend = args[idx + 1]
+            idx += 2
+        else:
+            idx += 1
+
+    run_workflow(yaml_path, iterations, backend)

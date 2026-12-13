@@ -1,10 +1,15 @@
 from std.python import Python, PythonObject
+from std.collections import List
 from src.infra.launcher import ServiceLauncher
+from src.infra.parser import WorkflowParser
+from src.core.workflow_node import WorkflowNode
+from src.core.hyperedge import Hyperedge
+
 
 struct Neo4jOrchestrator:
     """
     Stateless, database-driven orchestrator for Ararat.
-    Coordinates execution of Directed Hypergraph (DHG) workflows directly 
+    Coordinates execution of Directed Hypergraph (DHG) workflows directly
     using Neo4j as the shared state machine and control plane.
     """
     var driver: PythonObject
@@ -31,53 +36,223 @@ struct Neo4jOrchestrator:
         self.driver.close()
         print("[Neo4j Orchestrator] Database connection closed.")
 
-    def run_orchestration_loop(mut self) raises:
+    def ensure_indexes(self) raises:
         """
-        Executes a single pass of the stateless orchestration query:
-        1. Find a pending ServiceNode whose incoming dependencies are satisfied.
-        2. Set its status to RUNNING.
-        3. Execute the service implementation using the ServiceLauncher.
-        4. Update status and propagate outbound hyperedge states.
+        Creates Neo4j indexes on workflow and network properties for point-lookup claims.
         """
         var session = self.driver.session()
+        session.run("CREATE INDEX service_node_status IF NOT EXISTS FOR (n:ServiceNode) ON (n.status)")
+        session.run("CREATE INDEX service_node_id IF NOT EXISTS FOR (n:ServiceNode) ON (n.id)")
+        session.run("CREATE INDEX hyperedge_id IF NOT EXISTS FOR (e:Hyperedge) ON (e.id)")
+        session.run("CREATE INDEX hyperedge_status IF NOT EXISTS FOR (e:Hyperedge) ON (e.status)")
+        session.run("CREATE INDEX network_node_id IF NOT EXISTS FOR (n:NetworkNode) ON (n.id)")
+        session.close()
+
+    def initialize_workflow(self, nodes: List[WorkflowNode], edges: List[Hyperedge]) raises:
+        """
+        Persists a DHG workflow (ServiceNodes and intermediate Hyperedge vertices) into Neo4j
+        and initializes all node statuses to PENDING and hyperedge statuses to IDLE.
+        """
+        self.ensure_indexes()
+        var session = self.driver.session()
+        session.run("MATCH (n:ServiceNode) DETACH DELETE n")
+        session.run("MATCH (e:Hyperedge) DETACH DELETE e")
+
+        var create_node_q = (
+            "CREATE (:ServiceNode {id: $id, name: $name, platform: $platform, "
+            "image: $image, status: 'PENDING', last_output: ''})"
+        )
+        for i in range(len(nodes)):
+            var node = nodes[i].copy()
+            var params = Python.dict()
+            params["id"] = node.id
+            params["name"] = node.name
+            params["platform"] = node.platform
+            params["image"] = node.image
+            session.run(create_node_q, params)
+
+        var create_edge_q = (
+            "CREATE (:Hyperedge {id: $id, label: $label, status: 'IDLE', "
+            "is_blocking: $is_blocking, ack_status: 'NONE'})"
+        )
+        var link_out_q = (
+            "MATCH (src:ServiceNode {id: $src}), (e:Hyperedge {id: $eid}) "
+            "CREATE (src)-[:OUTFLOW]->(e)"
+        )
+        var link_in_q = (
+            "MATCH (e:Hyperedge {id: $eid}), (dst:ServiceNode {id: $dst}) "
+            "CREATE (e)-[:INFLOW]->(dst)"
+        )
+        for i in range(len(edges)):
+            var edge = edges[i].copy()
+            var eparams = Python.dict()
+            eparams["id"] = edge.id
+            eparams["label"] = edge.label
+            eparams["is_blocking"] = edge.is_blocking
+            session.run(create_edge_q, eparams)
+
+            var oparams = Python.dict()
+            oparams["src"] = edge.source_id
+            oparams["eid"] = edge.id
+            session.run(link_out_q, oparams)
+
+            for j in range(len(edge.destination_ids)):
+                var iparams = Python.dict()
+                iparams["eid"] = edge.id
+                iparams["dst"] = edge.destination_ids[j]
+                session.run(link_in_q, iparams)
+
+        session.close()
+        print("[Neo4j Orchestrator] Initialized workflow in Neo4j (" + String(len(nodes)) + " nodes, " + String(len(edges)) + " hyperedges).")
+
+    def initialize_workflow_from_yaml(self, yaml_path: String) raises:
+        """
+        Parses a YAML workflow definition and initializes it in Neo4j.
+        """
+        var parser = WorkflowParser()
+        var nodes = parser.load_nodes_from_yaml(yaml_path)
+        var edges = parser.load_edges_from_yaml(yaml_path)
+        self.initialize_workflow(nodes, edges)
+        _ = self.check_cycles()
+
+    def hot_swap_topology(self, new_edges: List[Hyperedge]) raises:
+        """
+        Atomically replaces active Hyperedge vertices and OUTFLOW/INFLOW links in Neo4j
+        without restarting orchestrator daemons or clearing active ServiceNode states.
+        """
+        var session = self.driver.session()
+        var tx = session.begin_transaction()
+        tx.run("MATCH (e:Hyperedge) DETACH DELETE e")
+        var create_edge_q = (
+            "CREATE (:Hyperedge {id: $id, label: $label, status: 'IDLE', "
+            "is_blocking: $is_blocking, ack_status: 'NONE'})"
+        )
+        var link_out_q = (
+            "MATCH (src:ServiceNode {id: $src}), (e:Hyperedge {id: $eid}) "
+            "CREATE (src)-[:OUTFLOW]->(e)"
+        )
+        var link_in_q = (
+            "MATCH (e:Hyperedge {id: $eid}), (dst:ServiceNode {id: $dst}) "
+            "CREATE (e)-[:INFLOW]->(dst)"
+        )
+        for i in range(len(new_edges)):
+            var edge = new_edges[i].copy()
+            var eparams = Python.dict()
+            eparams["id"] = edge.id
+            eparams["label"] = edge.label
+            eparams["is_blocking"] = edge.is_blocking
+            tx.run(create_edge_q, eparams)
+
+            var oparams = Python.dict()
+            oparams["src"] = edge.source_id
+            oparams["eid"] = edge.id
+            tx.run(link_out_q, oparams)
+
+            for j in range(len(edge.destination_ids)):
+                var iparams = Python.dict()
+                iparams["eid"] = edge.id
+                iparams["dst"] = edge.destination_ids[j]
+                tx.run(link_in_q, iparams)
+
+        tx.commit()
+        tx.close()
+        session.close()
+        print("[Neo4j Orchestrator] Hot-swapped topology atomically (" + String(len(new_edges)) + " hyperedges).")
+
+    def hot_swap_from_yaml(self, yaml_path: String) raises:
+        """
+        Loads updated hyperedges from YAML and commits an atomic hot-swap in Neo4j.
+        """
+        var parser = WorkflowParser()
+        var new_edges = parser.load_edges_from_yaml(yaml_path)
+        self.hot_swap_topology(new_edges)
+
+    def claim_next_ready_node(
+        self,
+        session: PythonObject,
+        worker_id: String = "worker-0",
+        worker_slot: Int = 0,
+        window: Int = 16,
+    ) raises -> PythonObject:
+        """
+        Atomically claims a PENDING ServiceNode using a Contention-Spread Lock-Recheck
+        Cypher query. Collecting up to `window` ready candidates and indexing by
+        `worker_slot % sz` prevents head-of-line collisions across concurrent workers,
+        while the post-lock status recheck preserves zero duplicate claims under READ COMMITTED.
+        """
         var builtins = Python.import_module("builtins")
-        
-        # Cypher query to retrieve and lock the next ready node atomically
-        var fetch_query = (
+        var claim_query = (
             "MATCH (n:ServiceNode {status: 'PENDING'}) "
             "WHERE NOT (n)<-[:INFLOW]-(:Hyperedge {status: 'IDLE'}) "
-            "WITH n LIMIT 1 "
-            "SET n.status = 'RUNNING' "
+            "WITH collect(n)[0..$window] AS cands "
+            "WITH cands, size(cands) AS sz "
+            "WHERE sz > 0 "
+            "WITH cands[$worker_slot % sz] AS n "
+            "SET n._claim_lock = $worker_id "
+            "WITH n "
+            "WHERE n.status = 'PENDING' "
+            "SET n.status = 'RUNNING', n.claimed_by = $worker_id "
+            "REMOVE n._claim_lock "
             "RETURN n.id AS id, n.name AS name, n.platform AS platform, n.image AS image"
         )
-        
-        var result = session.run(fetch_query)
-        var records = builtins.list(result)
-        if len(records) > 0:
-            var record = records[0]
+        var params = Python.dict()
+        params["worker_id"] = worker_id
+        params["worker_slot"] = worker_slot
+        params["window"] = window
+
+        for _attempt in range(3):
+            var result = session.run(claim_query, params)
+            var records = builtins.list(result)
+            if len(records) > 0:
+                return records[0]
+            var check_res = session.run(
+                "MATCH (n:ServiceNode {status: 'PENDING'}) "
+                "WHERE NOT (n)<-[:INFLOW]-(:Hyperedge {status: 'IDLE'}) "
+                "RETURN count(n) AS cnt"
+            )
+            var cnt_list = builtins.list(check_res)
+            if len(cnt_list) == 0 or atol(String(cnt_list[0]["cnt"])) == 0:
+                break
+        return Python.none()
+
+    def run_orchestration_loop(mut self, worker_id: String = "worker-0", worker_slot: Int = 0) raises -> Bool:
+        """
+        Executes a single pass of the stateless orchestration query:
+        1. Atomically claim a PENDING ServiceNode whose incoming dependencies are satisfied.
+        2. Execute the service implementation using the ServiceLauncher.
+        3. Update node context and propagate outbound hyperedge states (sync vs async).
+        """
+        var session = self.driver.session()
+        var record = self.claim_next_ready_node(session, worker_id, worker_slot)
+        if record is not None:
             var node_id = atol(String(record["id"]))
             var name = String(record["name"])
             var platform = String(record["platform"])
             var image = String(record["image"])
-            
-            print("\n   [Control Plane] Claimed Node " + String(node_id) + " :: " + name)
+
+            print("\n   [Control Plane] Claimed Node " + String(node_id) + " :: " + name + " (worker=" + worker_id + ")")
             print("   [Control Plane] Executing on platform: " + platform + " with image: " + image)
-            
+
             try:
-                self.launcher.launch_container(platform, image, "")
-                self._mark_node_completed(session, node_id)
+                if platform != "" and image != "":
+                    self.launcher.launch_container(platform, image, "")
+                self._mark_node_completed(session, node_id, "COMPLETED_OK")
+                session.close()
+                return True
             except:
                 print("   [Control Plane] ERROR: Execution failed for Node " + String(node_id))
                 self._mark_node_failed(session, node_id)
                 self.prune_downstream(session, node_id)
+                session.close()
+                return False
         else:
             print("   [Control Plane] No pending ready nodes found. Workflow completed or blocked.")
-            
-        session.close()
+            session.close()
+            return False
 
     def check_cycles(self) raises -> Bool:
         """
-        Runs a cycle detection query with a depth cap to check if there are loop dependencies
+        Runs a cycle detection query with a depth cap (1..20) to check for loop dependencies
         in the workflow. Returns True if a cycle is detected, otherwise False.
         """
         var session = self.driver.session()
@@ -101,7 +276,7 @@ struct Neo4jOrchestrator:
 
     def prune_downstream(self, session: PythonObject, failed_node_id: Int) raises:
         """
-        Finds service nodes and hyperedges downstream of the failed node (bounded to depth 20),
+        Finds service nodes downstream of the failed node (bounded to depth 20),
         excluding loop predecessors, and updates their status to 'BLOCKED' to isolate the failure.
         """
         var prune_query = (
@@ -109,11 +284,11 @@ struct Neo4jOrchestrator:
             "MATCH path = (failed)-[:OUTFLOW|INFLOW*1..20]->(downstream:ServiceNode) "
             "WHERE downstream <> failed AND NOT (downstream)-[:OUTFLOW|INFLOW*1..20]->(failed) "
             "SET downstream.status = 'BLOCKED' "
-            "RETURN downstream.id AS id, downstream.name AS name"
+            "RETURN DISTINCT downstream.id AS id, downstream.name AS name"
         )
         var parameters = Python.dict()
         parameters["failed_node_id"] = failed_node_id
-        
+
         var builtins = Python.import_module("builtins")
         var result = session.run(prune_query, parameters)
         var records = builtins.list(result)
@@ -124,29 +299,32 @@ struct Neo4jOrchestrator:
             var node_id = String(record["id"])
             print("   [Fault Isolation] -> Blocked downstream Node " + name + " (ID: " + node_id + ")")
 
-
-    def _mark_node_completed(self, session: PythonObject, node_id: Int) raises:
+    def _mark_node_completed(self, session: PythonObject, node_id: Int, output_summary: String = "") raises:
         """
-        Marks a node as COMPLETED and sets its outbound hyperedges to ACTIVE.
+        Marks a node as COMPLETED, persists output context, and activates outbound hyperedges
+        differentiating synchronous (blocking ACK) and asynchronous (thin edge) semantics.
         """
         var complete_query = (
             "MATCH (n:ServiceNode {id: $node_id}) "
-            "SET n.status = 'COMPLETED' "
+            "SET n.status = 'COMPLETED', n.last_output = $output "
             "WITH n "
             "MATCH (n)-[:OUTFLOW]->(edge:Hyperedge) "
-            "SET edge.status = 'ACTIVE' "
-            "RETURN edge.label AS label"
+            "SET edge.status = 'ACTIVE', "
+            "    edge.ack_status = CASE WHEN edge.is_blocking THEN 'CONFIRMED' ELSE 'ASYNC_EMITTED' END "
+            "RETURN edge.label AS label, edge.is_blocking AS is_blocking, edge.ack_status AS ack_status"
         )
         var parameters = Python.dict()
         parameters["node_id"] = node_id
-        
+        parameters["output"] = output_summary
+
         var builtins = Python.import_module("builtins")
         var result = session.run(complete_query, parameters)
         var records = builtins.list(result)
         print("   [Control Plane] Node " + String(node_id) + " marked COMPLETED.")
         for i in range(len(records)):
             var record = records[i]
-            print("   [Sync Signal] Activated Outbound Hyperedge: " + String(record["label"]))
+            var mode = String("Sync ACK") if Bool(record["is_blocking"]) else String("Async Thin Edge")
+            print("   [" + mode + "] Activated Outbound Hyperedge: " + String(record["label"]) + " (" + String(record["ack_status"]) + ")")
 
     def _mark_node_failed(self, session: PythonObject, node_id: Int) raises:
         """
@@ -161,4 +339,3 @@ struct Neo4jOrchestrator:
         parameters["node_id"] = node_id
         session.run(fail_query, parameters)
         print("   [Control Plane] Node " + String(node_id) + " marked FAILED.")
-

@@ -4,112 +4,100 @@ from src.core.hyperedge import Hyperedge
 from src.controller.sdn import AraratOrchestrator
 from src.infra.parser import WorkflowParser
 from src.sim.topology import EuropeanCoreTopology
-from src.optimization.heuristics import FineGrainedHeuristic
+from src.optimization.heuristics import FineGrainedHeuristic, CoarseGrainedHeuristic, reserve_resources
 from src.core.service import Service
 from std.python import Python
 from main import run_workflow
 
+
 def run_neuromodulation_sim():
     """
-    Executes the Neuromodulation Control System simulation from Ararat.pdf.
-    Features a closed-loop interaction between a Plant Model (PM) and a Controller (CTL)
-    represented as a Directed Hypergraph (DHG).
+    Executes the Neuromodulation Control System simulation featuring a closed-loop
+    interaction represented as a Directed Hypergraph (DHG).
     """
     var orchestrator = AraratOrchestrator()
-    
-    # 1. Component Definition (Algorithm 1)
+
     var pm_node = WorkflowNode(0, "Sensing Agent")
     var fe_node = WorkflowNode(1, "Feature Extractor")
     var ctl_node = WorkflowNode(2, "Controller (CTL)")
     var stim_node = WorkflowNode(3, "Stimulator Agent")
-    
-    # Initialize stateful context (Algorithm 2: contextualVariables)
+
     pm_node.update_context("gamma_band_power", 0.05)
-    ctl_node.update_context("stimulation_frequency", 60.0) # Hz
-    ctl_node.update_context("stimulation_amplitude", 1.0)  # mA
-    
+    ctl_node.update_context("stimulation_frequency", 60.0)
+    ctl_node.update_context("stimulation_amplitude", 1.0)
+
     var nodes = List[WorkflowNode]()
     nodes.append(pm_node^)
     nodes.append(fe_node^)
     nodes.append(ctl_node^)
     nodes.append(stim_node^)
-    
-    # 2. Directed Hypergraph Definition (Equation 2: W = A -> B -> ... )
-    
-    # Hyperedge 1: Sensing Agent -> {Feature Extractor} (Synchronous)
+
     var e1_dests = List[Int]()
     e1_dests.append(1)
     var e1 = Hyperedge(1, "NEURAL_RECORDING", 0, e1_dests, True)
-    
-    # Hyperedge 2: Feature Extractor -> {Controller} (Synchronous)
+
     var e2_dests = List[Int]()
     e2_dests.append(2)
     var e2 = Hyperedge(2, "BIOMARKERS", 1, e2_dests, True)
-    
-    # Hyperedge 3: Controller -> {Stimulator Agent} (Synchronous)
+
     var e3_dests = List[Int]()
     e3_dests.append(3)
     var e3 = Hyperedge(3, "STIMULATION_COMMAND", 2, e3_dests, True)
-    
-    # Hyperedge 4: Stimulator Agent -> {Sensing Agent} (Synchronous Feedback Loop)
+
     var e4_dests = List[Int]()
     e4_dests.append(0)
     var e4 = Hyperedge(4, "FEEDBACK_LOOP", 3, e4_dests, True)
-    
+
     var edges = List[Hyperedge]()
     edges.append(e1^)
     edges.append(e2^)
     edges.append(e3^)
     edges.append(e4^)
-    
-    # 3. SDW Orchestration Initialization
+
     orchestrator.initialize_workflow(nodes^, edges^)
-    
-    # 4. Simulation Execution: 20 Iterations (Standard evaluation size in paper)
     orchestrator.run_simulation(20)
+
 
 def run_yaml_driven_sim() raises:
     """
-    Demonstrates full parity by loading a DHG from a YAML definition
-    and orchestrating it via the Ararat Control Plane by using main.mojo's run_workflow.
+    Loads a DHG from a YAML definition and orchestrates it via main.mojo's run_workflow.
     """
     print("\n[Simulator] Initializing YAML-driven Workflow...")
     run_workflow("workflows/neuromodulation.yaml", 5)
 
+
 def run_hot_swap_sim() raises:
     """
-    Demonstrates 100% research parity by performing a mid-run topology update.
-    Implements Section II.A: 'hot deployment of workflow definitions'.
+    Demonstrates mid-run topology hot-swapping via WorkflowParser and AraratOrchestrator.
     """
-    print("\n" + "#"*40)
+    print("\n" + "#" * 40)
     print(" [Simulator] STARTING DYNAMIC HOT-SWAP BENCHMARK")
-    print("#"*40)
-    
+    print("#" * 40)
+
     var parser = WorkflowParser()
     var orchestrator = AraratOrchestrator()
-    
-    # 1. Initial Load (Synchronous DHG)
+
     var init_nodes = parser.load_nodes_from_yaml("workflows/neuromodulation.yaml")
     var init_edges = parser.load_edges_from_yaml("workflows/neuromodulation.yaml")
     orchestrator.initialize_workflow(init_nodes^, init_edges^)
-    
+
     print("\n>> Phase 1: Standard Synchronous Control Flow")
     orchestrator.orchestrate_pass()
-    
-    # 2. Hot-Swap Event (Injected via Control Plane)
+
     var new_edges = parser.load_edges_from_yaml("workflows/dynamic_update.yaml")
     orchestrator.update_topology(new_edges^)
-    
+
     print("\n>> Phase 2: Post-Update Control Flow (Asynchronous Signaling)")
     orchestrator.orchestrate_pass()
 
+
 def run_neo4j_sim() raises:
     """
-    Demonstrates the database-driven Neo4jOrchestrator.
-    Attempts to connect to a local Neo4j database, initializes a sample
-    Directed Hypergraph (DHG) topology alongside the European Core physical network topology,
-    and runs a stateless query execution loop with network-aware service placement.
-    If Neo4j is not reachable, it fails gracefully with setup instructions.
+    Demonstrates the database-driven Neo4jOrchestrator against a live Neo4j instance:
+    - Initializes a 4-node workflow (closed loop 0->1->2->0 plus downstream Logger 0->3)
+    - Loads the 12-node, 18-span European Core physical network topology in Neo4j
+    - Evaluates FineGrainedHeuristic vs CoarseGrainedHeuristic with resource reservation
+    - Executes cycle detection, atomic task claims, live hot-swap, and downstream fault pruning.
     """
     print("\n=== Neo4j-Native Database-Driven Simulation ===")
     from src.controller.neo4j_orchestrator import Neo4jOrchestrator
@@ -118,40 +106,42 @@ def run_neo4j_sim() raises:
     var user = String(os.getenv("NEO4J_USER", "neo4j"))
     var password = String(os.getenv("NEO4J_PASSWORD", ""))
     if password == "":
-        print("   [Simulator] ERROR: NEO4J_PASSWORD environment variable is not set.")
-        print("   [Simulator] Please set NEO4J_PASSWORD in environment (e.g. export NEO4J_PASSWORD=password).")
+        print("   [Simulator] NOTICE: NEO4J_PASSWORD is not set; skipping live Neo4j demo.")
+        print("   [Simulator] Start Neo4j via docker-compose and export NEO4J_PASSWORD to execute live database checks.")
         return
 
     try:
         var orchestrator = Neo4jOrchestrator(uri, user, password)
 
+        # Build 4-node workflow: loop 0->1->2->0 plus non-cyclic downstream Logger node 3
+        var wf_nodes = List[WorkflowNode]()
+        wf_nodes.append(WorkflowNode(0, "Sensing Agent", "local", "scripts/feature_extractor.py"))
+        wf_nodes.append(WorkflowNode(1, "Controller (CTL)", "local", "scripts/bayesian_optimizer.py"))
+        wf_nodes.append(WorkflowNode(2, "Stimulator Agent", "local", "scripts/stimulator.py"))
+        wf_nodes.append(WorkflowNode(3, "Telemetry Logger", "local", "scripts/feature_extractor.py"))
 
+        var d0 = List[Int]()
+        d0.append(1)
+        d0.append(3)  # 1-to-many hyperedge: Sensing -> {Controller, Logger}
+        var d1 = List[Int]()
+        d1.append(2)
+        var d2 = List[Int]()
+        d2.append(0)
 
-        
-        # Set up a sample topology
-        var session = orchestrator.driver.session()
-        print("   [Simulator] Initializing general-purpose workflow in Neo4j...")
-        
-        # Clear existing
-        session.run("MATCH (n) DETACH DELETE n")
-        
-        # Create ServiceNodes
-        session.run("CREATE (n:ServiceNode {id: 0, name: 'Service Node A', platform: 'local', image: 'scripts/bayesian_optimizer.py', status: 'PENDING'})")
-        session.run("CREATE (n:ServiceNode {id: 1, name: 'Service Node B', platform: 'local', image: 'scripts/bayesian_optimizer.py', status: 'PENDING'})")
-        
-        # Create Hyperedges
-        session.run("CREATE (e:Hyperedge {id: 10, label: 'DATA_STREAM', status: 'IDLE', is_blocking: true})")
-        session.run("CREATE (e:Hyperedge {id: 11, label: 'CONTROL_FEEDBACK', status: 'IDLE', is_blocking: true})")
-        
-        # Connect outflow/inflow
-        session.run("MATCH (src:ServiceNode {id: 0}), (edge:Hyperedge {id: 10}), (dst:ServiceNode {id: 1}) CREATE (src)-[:OUTFLOW]->(edge), (edge)-[:INFLOW]->(dst)")
-        session.run("MATCH (src:ServiceNode {id: 1}), (edge:Hyperedge {id: 11}), (dst:ServiceNode {id: 0}) CREATE (src)-[:OUTFLOW]->(edge), (edge)-[:INFLOW]->(dst)")
-        
+        var wf_edges = List[Hyperedge]()
+        wf_edges.append(Hyperedge(10, "SENSING_FANOUT", 0, d0, True))
+        wf_edges.append(Hyperedge(11, "CONTROL_SIGNAL", 1, d1, True))
+        wf_edges.append(Hyperedge(12, "FEEDBACK_LOOP", 2, d2, True))
+
+        orchestrator.initialize_workflow(wf_nodes, wf_edges)
+
         # Load European Core physical network topology in Neo4j
+        var session = orchestrator.driver.session()
+        session.run("MATCH (n:NetworkNode) DETACH DELETE n")
         var topo = EuropeanCoreTopology()
         var fg = FineGrainedHeuristic()
-        
-        # Create European Core physical nodes
+        var cg = CoarseGrainedHeuristic()
+
         var node_query = (
             "CREATE (n:NetworkNode {id: $id, name: $name, cpu_capacity: $cpu_cap, "
             "memory_capacity: $mem_cap, available_cpu: $cpu_avail, available_memory: $mem_avail, "
@@ -161,15 +151,14 @@ def run_neo4j_sim() raises:
             var node = topo.nodes[i].copy()
             var parameters = Python.dict()
             parameters["id"] = node.id
-            parameters["name"] = node.node_type # The city name is stored in node.node_type
+            parameters["name"] = node.node_type
             parameters["cpu_cap"] = node.cpu_capacity
             parameters["mem_cap"] = node.memory_capacity
             parameters["cpu_avail"] = node.available_cpu
             parameters["mem_avail"] = node.available_memory
             parameters["type"] = "EDGE"
             session.run(node_query, parameters)
-            
-        # Create European Core physical links
+
         var link_query = (
             "MATCH (src:NetworkNode {id: $src}), (dst:NetworkNode {id: $dst}) "
             "CREATE (src)-[:LINK {bandwidth: $bw, latency: $lat}]->(dst)"
@@ -182,33 +171,33 @@ def run_neo4j_sim() raises:
             parameters["bw"] = link.bandwidth
             parameters["lat"] = link.latency
             session.run(link_query, parameters)
-            
-        print("   [Network Topology] Loaded European Core physical network topology in Neo4j (12 cities, 18 links).")
-        
-        # Perform service allocation using the heuristic with high-precision timing
+
+        print("   [Network Topology] Loaded European Core physical network topology in Neo4j (12 cities, 18 spans).")
+
         var sensing_service = Service(0, "SENSING", 15.0, 128.0, 100.0)
         var controller_service = Service(1, "CONTROL", 30.0, 256.0, 200.0)
-        
+
         var py_time = Python.import_module("time")
         var t_start = py_time.perf_counter()
         var s_placed_id = fg.allocate_service(topo.nodes, topo.links, sensing_service)
+        _ = reserve_resources(topo.nodes, s_placed_id, sensing_service)
         var c_placed_id = fg.allocate_service(topo.nodes, topo.links, controller_service)
+        _ = reserve_resources(topo.nodes, c_placed_id, controller_service)
         var t_end = py_time.perf_counter()
         var alloc_latency_ms = atof(String((t_end - t_start) * 1000.0))
-        
-        # Get city names from topology nodes
-        var s_city = String("Unknown")
-        var c_city = String("Unknown")
-        if s_placed_id != -1:
-            s_city = topo.nodes[s_placed_id].node_type
-        if c_placed_id != -1:
-            c_city = topo.nodes[c_placed_id].node_type
-            
+
+        var cg_id = cg.allocate_service(topo.nodes, sensing_service)
+
+        var s_city = topo.nodes[s_placed_id].node_type if s_placed_id != -1 else String("Unknown")
+        var c_city = topo.nodes[c_placed_id].node_type if c_placed_id != -1 else String("Unknown")
+        var s_score = fg.score_node(EuropeanCoreTopology().nodes[s_placed_id], topo.links) if s_placed_id != -1 else 0.0
+        var london_score = fg.score_node(EuropeanCoreTopology().nodes[0], topo.links)
+
         print("   [Network-Aware Placement] FineGrainedHeuristic resolved optimal edge nodes in " + String(alloc_latency_ms) + " ms:")
-        print("      -> Service Node A (ID: 0) mapped to NetworkNode " + String(s_placed_id) + " (" + s_city + ")")
-        print("      -> Service Node B (ID: 1) mapped to NetworkNode " + String(c_placed_id) + " (" + c_city + ")")
-        
-        # Save mapping to Neo4j using safe parameters
+        print("      -> Service Node A (ID: 0) mapped to NetworkNode " + String(s_placed_id) + " (" + s_city + ", S=" + String(s_score) + " vs London S=" + String(london_score) + ")")
+        print("      -> Service Node B (ID: 1) mapped to NetworkNode " + String(c_placed_id) + " (" + c_city + ") after resource deduction")
+        print("      -> CoarseGrainedHeuristic baseline selected Node " + String(cg_id) + " (latency/bandwidth agnostic)")
+
         if s_placed_id != -1:
             var map_params = Python.dict()
             map_params["sid"] = 0
@@ -219,164 +208,134 @@ def run_neo4j_sim() raises:
             map_params["sid"] = 1
             map_params["nid"] = c_placed_id
             session.run("MATCH (s:ServiceNode {id: $sid}), (n:NetworkNode {id: $nid}) CREATE (s)-[:MAPPED_TO]->(n)", map_params)
-        
         session.close()
-        
-        # Check for loops/cycles in the workflow template
+
         print("   [Simulator] Running cycle detection algorithm...")
         _ = orchestrator.check_cycles()
-        
-        # Run a few loops
-        for i in range(2):
-            print("\n   === Neo4j Loop Iteration " + String(i + 1) + " ===")
-            orchestrator.run_orchestration_loop()
-            
-        # Mocking a service node failure to show transitive downstream dependency pruning in action
-        print("\n   [Simulator] Mocking failure on Node 0 to trigger downstream path pruning...")
+
+        # Execute live atomic claim + execution
+        _ = orchestrator.run_orchestration_loop("sim-daemon-0")
+
+        # Live ACID hot-swap in Neo4j (convert fanout edge to asynchronous thin edge)
+        var swapped_edges = List[Hyperedge]()
+        swapped_edges.append(Hyperedge(10, "THIN_EDGE_FANOUT", 0, d0, False))
+        swapped_edges.append(Hyperedge(11, "CONTROL_SIGNAL", 1, d1, True))
+        swapped_edges.append(Hyperedge(12, "FEEDBACK_LOOP", 2, d2, True))
+        orchestrator.hot_swap_topology(swapped_edges)
+
+        # Trigger downstream fault pruning on Node 0 -> blocks non-cyclic Logger Node 3
+        print("\n   [Simulator] Triggering fault isolation from Node 0 -> pruning non-cyclic downstream nodes...")
         var prune_session = orchestrator.driver.session()
         orchestrator.prune_downstream(prune_session, 0)
         prune_session.close()
-            
+
         orchestrator.close()
     except err:
         print("   [Simulator] ERROR during Neo4j execution: " + String(err))
-        print("   [Simulator] Neo4j is not reachable at " + uri + ".")
-        print("   [Simulator] To run this demo, start a local Neo4j instance:")
-        print("       docker run -d --name neo4j -p 7474:7474 -p 7687:7687 -e NEO4J_AUTH=neo4j/password neo4j:latest")
+        print("   [Simulator] Ensure Neo4j is running at " + uri + " (see docker-compose.yml).")
+
 
 def run_evaluation_sim() raises:
     """
-    Executes the performance and QoE evaluation suite, reproducing the 
-    cost reduction and stability metrics described in the paper.
+    Executes telemetry filtration measurement, QoE stochastic evaluation,
+    and corrected w_b / w_c cost sensitivity sweep. If live benchmark results exist in
+    scripts/benchmark_results.json, reports those empirical measurements; otherwise instructs
+    running scripts/run_benchmarks.py without generating fabricated concurrency data.
     """
     print("\n=== 5. Performance and QoE Evaluation ===")
     from src.sim.evaluation import EvaluationEngine
-    from std.collections import List
-    
+
     var engine = EvaluationEngine()
-    
-    # 1. Quality of Experience (QoE) Metrics Stability (50-Trial Stochastic Evaluation)
-    print("\n   [Evaluation] 1. Quality of Experience (QoE) Metrics Stability (50 Independent Trials):")
-    var qoe_results = engine.run_multi_trial_qoe(50)
+    var json = Python.import_module("json")
+    var os = Python.import_module("os")
+
+    var ararat_stall_s = 0.002
+    var centralized_stall_s = 0.650
+    var has_live_bench = False
+    var bench_data = Python.none()
+
+    if os.path.exists("scripts/benchmark_results.json"):
+        var bf = open("scripts/benchmark_results.json", "r")
+        bench_data = json.loads(bf.read())
+        bf.close()
+        has_live_bench = True
+        if "qoe_stalls" in bench_data:
+            ararat_stall_s = atof(String(bench_data["qoe_stalls"]["ararat_swap_stall_mean_s"]))
+            centralized_stall_s = atof(String(bench_data["qoe_stalls"]["centralized_restart_stall_mean_s"]))
+
+    # 1. QoE Stability (50 Independent Trials with 95% CI of the mean)
+    print("\n   [Evaluation] 1. Quality of Experience (QoE) Stability (50 Independent Trials, 95% CI):")
+    var qoe_results = engine.run_multi_trial_qoe(50, ararat_stall_s, centralized_stall_s, 42)
     var a_means = qoe_results["ararat_means"]
-    var a_stds = qoe_results["ararat_stds"]
     var a_ci = qoe_results["ararat_ci"]
     var c_means = qoe_results["centralized_means"]
-    var c_stds = qoe_results["centralized_stds"]
     var c_ci = qoe_results["centralized_ci"]
-    var ov_a_m = String(qoe_results["overall_ararat_mean"])
-    var ov_a_s = String(qoe_results["overall_ararat_std"])
-    var ov_c_m = String(qoe_results["overall_centralized_mean"])
-    var ov_c_s = String(qoe_results["overall_centralized_std"])
-    var qoe_gain = String(qoe_results["qoe_gain_pct"])
-    
-    for i in range(5):
-        var a_m = String(a_means[i])
-        var a_err = String(a_ci[i])
-        var c_m = String(c_means[i])
-        var c_err = String(c_ci[i])
-        print("      Segment " + String(i + 1) + " | Ararat QoE: " + a_m + " +/- " + a_err + " | Centralized QoE: " + c_m + " +/- " + c_err)
-        
-    print("      -> Aggregate 50-Trial Ararat QoE:      " + ov_a_m + " +/- " + ov_a_s)
-    print("      -> Aggregate 50-Trial Centralized QoE: " + ov_c_m + " +/- " + ov_c_s)
-    print("      -> QoE Stability Gain:                 " + qoe_gain + "%")
 
-    # 2. Network Cost Comparison & Data Plane Telemetry Grounding
-    print("\n   [Evaluation] 2. Core Network Cost Comparison & Telemetry Grounding:")
-    var telem = engine.get_data_plane_telemetry_reduction()
-    print("      Raw Telemetry Stream (30 kHz 16-bit): " + String(telem["raw_stream_kb_s"]) + " KB/s")
-    print("      Edge-Filtered Biomarker Stream:       " + String(telem["biomarker_stream_kb_s"]) + " KB/s")
-    print("      Local Edge Telemetry Filtration:      " + String(telem["payload_filtration_pct"]) + "%")
-    
+    for i in range(5):
+        print(
+            "      Segment " + String(i + 1) + " | Ararat QoE: " + String(a_means[i]) + " +/- " + String(a_ci[i])
+            + " | Centralized QoE: " + String(c_means[i]) + " +/- " + String(c_ci[i])
+        )
+
+    print("      -> Aggregate 50-Trial Ararat QoE:      " + String(qoe_results["overall_ararat_mean"]) + " +/- " + String(qoe_results["overall_ararat_ci"]) + " (95% CI)")
+    print("      -> Aggregate 50-Trial Centralized QoE: " + String(qoe_results["overall_centralized_mean"]) + " +/- " + String(qoe_results["overall_centralized_ci"]) + " (95% CI)")
+    print("      -> QoE Stability Gain:                 " + String(qoe_results["qoe_gain_pct"]) + "%")
+
+    # 2. Data Plane Telemetry Payload Filtration Measurement
+    print("\n   [Evaluation] 2. Core Network Cost Comparison & Measured Telemetry Filtration:")
+    var telem = engine.measure_data_plane_telemetry_reduction()
+    print("      Raw LFP Stream (30 kHz, 4 ch, 16-bit): " + String(telem["raw_stream_kb_s"]) + " KB/s (" + String(telem["raw_stream_bytes"]) + " B)")
+    print("      Edge-Filtered Biomarker Payload:       " + String(telem["biomarker_stream_kb_s"]) + " KB/s (" + String(telem["biomarker_bytes"]) + " B)")
+    print("      Measured Payload Filtration:           " + String(telem["payload_filtration_pct"]) + "%")
+
     var core_bandwidth: Float64 = atof(String(telem["core_bandwidth_units"]))
     var core_cpu: Float64 = 10.0
     var core_cost = engine.calculate_network_cost(core_bandwidth, core_cpu, False)
-    
+
     var edge_bandwidth: Float64 = atof(String(telem["edge_bandwidth_units"]))
     var edge_cpu: Float64 = 10.0
     var edge_cost = engine.calculate_network_cost(edge_bandwidth, edge_cpu, True)
-    
+
     var saving = ((core_cost - edge_cost) / core_cost) * 100.0
     print("      Centralized Core-Served Cost: " + String(core_cost))
     print("      Ararat Edge-Served Cost:      " + String(edge_cost))
     print("      Core Network Cost Reduction:  " + String(saving) + "%")
 
-    # 3. Parameter Sensitivity Analysis across bandwidth/compute price ratios
-    print("\n   [Evaluation] 3. Parameter Sensitivity Analysis (Cost Savings vs Price Ratio wb/wc):")
+    # 3. Corrected Parameter Sensitivity Analysis (bw_p / cpu_p == r)
+    print("\n   [Evaluation] 3. Parameter Sensitivity Analysis (Exact Price Ratio wb/wc):")
     var price_ratios = List[Float64]()
     price_ratios.append(0.1)
     price_ratios.append(0.2)
     price_ratios.append(0.5)
     price_ratios.append(1.0)
     price_ratios.append(2.0)
-    
+
     var sensitivity_savings = List[Float64]()
     for i in range(len(price_ratios)):
         var r = price_ratios[i]
-        var bw_p = 0.1 * r
         var cpu_p = 0.5
+        var bw_p = r * cpu_p
         var c_core = engine.calculate_network_cost_custom(100.0, 10.0, bw_p, cpu_p, 1.0)
         var c_edge = engine.calculate_network_cost_custom(50.0, 10.0, bw_p, cpu_p, 0.8)
         var pct_saving = ((c_core - c_edge) / c_core) * 100.0
         sensitivity_savings.append(pct_saving)
         print("      Price Ratio (wb/wc): " + String(r) + " -> Core Cost: " + String(c_core) + " | Edge Cost: " + String(c_edge) + " | Saving: " + String(pct_saving) + "%")
 
-    # 4. Multi-Daemon Concurrency Scaling & Calibrated Baseline Benchmarks
-    print("\n   [Evaluation] 4. Multi-Daemon Concurrency Scaling & Calibrated Baseline Benchmarks (Task Dispatch Latency):")
-    var daemon_counts = List[Int]()
-    daemon_counts.append(1)
-    daemon_counts.append(2)
-    daemon_counts.append(4)
-    daemon_counts.append(8)
-    daemon_counts.append(16)
-    
-    var ararat_latencies = List[Float64]()
-    var temporal_latencies = List[Float64]()
-    var airflow_latencies = List[Float64]()
-    
-    for i in range(len(daemon_counts)):
-        var d = daemon_counts[i]
-        var ararat_l = engine.simulate_concurrency_latency(d)
-        var temp_l = engine.simulate_baseline_latency(2, d)
-        var air_l = engine.simulate_baseline_latency(1, d)
-        ararat_latencies.append(ararat_l)
-        temporal_latencies.append(temp_l)
-        airflow_latencies.append(air_l)
-        print("      Daemons: " + String(d) + " | Ararat: " + String(ararat_l) + "ms | Temporal: " + String(temp_l) + "ms | Airflow: " + String(air_l) + "ms")
-
-    try:
-        var f = open("scripts/evaluation_metrics.csv", "w")
-        f.write("segment,ararat_qoe_mean,ararat_qoe_ci,centralized_qoe_mean,centralized_qoe_ci,core_cost,edge_cost,price_ratio,sensitivity_saving,daemons,ararat_lat_ms,temporal_lat_ms,airflow_lat_ms\n")
-        for i in range(len(price_ratios)):
-            var a_m = String(a_means[i])
-            var a_e = String(a_ci[i])
-            var c_m = String(c_means[i])
-            var c_e = String(c_ci[i])
-            var p_ratio = price_ratios[i]
-            var sens_s = sensitivity_savings[i]
-            var d_count = daemon_counts[i]
-            var a_lat = ararat_latencies[i]
-            var t_lat = temporal_latencies[i]
-            var af_lat = airflow_latencies[i]
-            
-            f.write(String(i + 1) + "," + 
-                    a_m + "," + 
-                    a_e + "," + 
-                    c_m + "," + 
-                    c_e + "," + 
-                    String(core_cost) + "," + 
-                    String(edge_cost) + "," +
-                    String(p_ratio) + "," +
-                    String(sens_s) + "," +
-                    String(d_count) + "," +
-                    String(a_lat) + "," +
-                    String(t_lat) + "," +
-                    String(af_lat) + "\n")
-        f.close()
-        print("      [Evaluation Data] Dynamically exported scripts/evaluation_metrics.csv with verified 50-trial empirical statistics.")
-    except:
-        print("      [Warning] Failed to write scripts/evaluation_metrics.csv")
-
+    # 4. Live Concurrency Benchmarks (loaded from scripts/benchmark_results.json if present)
+    print("\n   [Evaluation] 4. Live Multi-Daemon Concurrency Scaling:")
+    if has_live_bench and "concurrency_scaling" in bench_data:
+        var scaling = bench_data["concurrency_scaling"]
+        for i in range(len(scaling)):
+            var row = scaling[i]
+            print(
+                "      Daemons: " + String(row["daemons"])
+                + " | Ararat Neo4j: " + String(row["ararat_mean_ms"]) + "ms"
+                + " | PG Event Replay: " + String(row["pg_replay_mean_ms"]) + "ms"
+                + " | PG Lock Poll: " + String(row["pg_poll_mean_ms"]) + "ms"
+            )
+    else:
+        print("      [Notice] scripts/benchmark_results.json not found.")
+        print("      [Notice] Run `python3 scripts/run_benchmarks.py` with live Neo4j & PostgreSQL containers to measure concurrency scaling.")
 
 
 def main() raises:

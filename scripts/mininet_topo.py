@@ -51,7 +51,7 @@ def run_dry_run_topology():
     
     print(f"\nConfigured {len(LINKS)} Bi-directional Links with Linux Traffic Control (tc):")
     for src, dst in LINKS:
-        print(f"  [Link] {CITIES[src]:<10} <---> {CITIES[dst]:<10} | Latency: 10.0ms | Bandwidth: 10 Gbps (100Mbps emulated)")
+        print(f"  [Link] {CITIES[src]:<10} <---> {CITIES[dst]:<10} | Delay: 10.0ms | Emulated Rate: 100 Mbps (scaled 10 Gbps backbone)")
     
     print("\nNetwork Emulation Status:")
     print("  [tc netem] Configured egress qdisc delay 10ms jitter 1ms")

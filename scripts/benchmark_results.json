@@ -1,0 +1,372 @@
+{
+  "environment": {
+    "os": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+    "machine": "x86_64",
+    "cpu_count": 8,
+    "python_version": "3.14.4",
+    "cpu_model": "Intel(R) Core(TM) Ultra 7 355",
+    "ram_gb": 15.42,
+    "neo4j_version": "Neo4j Kernel 5.26.35",
+    "postgres_version": "PostgreSQL 16.16 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+    "mojo_version": "Mojo 0.26.3.0.dev2026042505 (5240cea2)"
+  },
+  "microbenchmarks": {
+    "atomic_task_claim": {
+      "n": 100,
+      "mean_ms": 6.7996,
+      "std_ms": 1.8946,
+      "ci95_ms": 0.3714,
+      "median_ms": 6.4705,
+      "p95_ms": 8.9568,
+      "p99_ms": 13.1406,
+      "min_ms": 4.5984,
+      "max_ms": 20.5251
+    },
+    "dicycle_detection": {
+      "n": 100,
+      "mean_ms": 3.2664,
+      "std_ms": 0.7423,
+      "ci95_ms": 0.1455,
+      "median_ms": 3.059,
+      "p95_ms": 4.6323,
+      "p99_ms": 5.9279,
+      "min_ms": 2.3426,
+      "max_ms": 7.4051
+    },
+    "fault_pruning": {
+      "n": 100,
+      "mean_ms": 6.5363,
+      "std_ms": 1.2643,
+      "ci95_ms": 0.2478,
+      "median_ms": 6.1719,
+      "p95_ms": 9.0344,
+      "p99_ms": 9.8618,
+      "min_ms": 4.8184,
+      "max_ms": 10.8432
+    },
+    "topology_hotswap": {
+      "n": 100,
+      "mean_ms": 5.6348,
+      "std_ms": 1.9935,
+      "ci95_ms": 0.3907,
+      "median_ms": 5.1094,
+      "p95_ms": 9.166,
+      "p99_ms": 11.2316,
+      "min_ms": 3.619,
+      "max_ms": 16.6104
+    },
+    "neo4j_mapping_write": {
+      "n": 100,
+      "mean_ms": 4.3561,
+      "std_ms": 1.8621,
+      "ci95_ms": 0.365,
+      "median_ms": 3.964,
+      "p95_ms": 6.1642,
+      "p99_ms": 10.2288,
+      "min_ms": 3.0447,
+      "max_ms": 19.2187
+    },
+    "mojo_placement_heuristic": {
+      "eu12_mean_ms": 0.00070329,
+      "eu12_selected_id": 1,
+      "eu12_selected_city": "Paris",
+      "eu12_paris_score": 597.4,
+      "eu12_london_score": 397.4,
+      "eu12_seq_service_a_node": 1,
+      "eu12_seq_service_b_node": 3,
+      "eu12_paris_remaining_cpu": 85.0,
+      "het_fg_selected_id": 1,
+      "het_cg_selected_id": 0,
+      "syn50_mean_ms": 0.009206455,
+      "syn100_mean_ms": 0.037480385
+    },
+    "dataplane_local_subprocess": {
+      "n": 20,
+      "mean_ms": 110.3295,
+      "std_ms": 36.7302,
+      "ci95_ms": 16.0977,
+      "median_ms": 99.3645,
+      "p95_ms": 185.9229,
+      "p99_ms": 192.0253,
+      "min_ms": 68.3532,
+      "max_ms": 192.0253
+    },
+    "dataplane_docker_container": {
+      "n": 10,
+      "mean_ms": 290.7336,
+      "std_ms": 22.0329,
+      "ci95_ms": 13.6561,
+      "median_ms": 286.4757,
+      "p95_ms": 344.3752,
+      "p99_ms": 344.3752,
+      "min_ms": 268.46,
+      "max_ms": 344.3752
+    }
+  },
+  "multihop_graph_traversal": {
+    "graph_size_nodes": 100,
+    "graph_size_hyperedges": 108,
+    "cycle_nodes_detected": 36,
+    "neo4j_dicycle_100n": {
+      "n": 50,
+      "mean_ms": 3.9003,
+      "std_ms": 1.0001,
+      "ci95_ms": 0.2772,
+      "median_ms": 3.6134,
+      "p95_ms": 5.4378,
+      "p99_ms": 9.1632,
+      "min_ms": 2.9262,
+      "max_ms": 9.1632
+    },
+    "postgres_recursive_dicycle_100n": {
+      "n": 50,
+      "mean_ms": 1.0463,
+      "std_ms": 0.1157,
+      "ci95_ms": 0.0321,
+      "median_ms": 1.0108,
+      "p95_ms": 1.2541,
+      "p99_ms": 1.4258,
+      "min_ms": 0.8314,
+      "max_ms": 1.4258
+    },
+    "neo4j_prune_100n": {
+      "n": 50,
+      "mean_ms": 6.2499,
+      "std_ms": 1.0777,
+      "ci95_ms": 0.2987,
+      "median_ms": 6.1523,
+      "p95_ms": 8.0282,
+      "p99_ms": 10.5685,
+      "min_ms": 4.6624,
+      "max_ms": 10.5685
+    },
+    "postgres_recursive_prune_100n": {
+      "n": 50,
+      "mean_ms": 1.7464,
+      "std_ms": 0.2608,
+      "ci95_ms": 0.0723,
+      "median_ms": 1.697,
+      "p95_ms": 2.2968,
+      "p99_ms": 2.6048,
+      "min_ms": 1.3158,
+      "max_ms": 2.6048
+    }
+  },
+  "concurrency_scaling": [
+    {
+      "daemons": 1,
+      "ararat_mean_ms": 3.9768,
+      "ararat_ci95_ms": 0.7717,
+      "ararat_p95_ms": 4.997,
+      "ararat_throughput_tasks_s": 237.75,
+      "ararat_recheck_retries": 0,
+      "ararat_transient_errors": 0,
+      "ararat_fifo_mean_ms": 3.6455,
+      "ararat_fifo_ci95_ms": 0.7736,
+      "ararat_fifo_p95_ms": 4.6106,
+      "ararat_fifo_throughput_tasks_s": 272.04,
+      "ararat_fifo_recheck_retries": 0,
+      "pg_poll_mean_ms": 0.9704,
+      "pg_poll_ci95_ms": 0.0329,
+      "pg_poll_p95_ms": 1.2837,
+      "pg_poll_throughput_tasks_s": 988.22,
+      "pg_skip_mean_ms": 1.0346,
+      "pg_skip_ci95_ms": 0.0334,
+      "pg_skip_p95_ms": 1.3536,
+      "pg_skip_throughput_tasks_s": 926.29,
+      "pg_replay_mean_ms": 1.5376,
+      "pg_replay_ci95_ms": 0.0557,
+      "pg_replay_p95_ms": 2.185,
+      "pg_replay_throughput_tasks_s": 633.88
+    },
+    {
+      "daemons": 2,
+      "ararat_mean_ms": 3.754,
+      "ararat_ci95_ms": 0.1567,
+      "ararat_p95_ms": 5.3644,
+      "ararat_throughput_tasks_s": 523.67,
+      "ararat_recheck_retries": 0,
+      "ararat_transient_errors": 0,
+      "ararat_fifo_mean_ms": 6.1887,
+      "ararat_fifo_ci95_ms": 1.0027,
+      "ararat_fifo_p95_ms": 20.6969,
+      "ararat_fifo_throughput_tasks_s": 320.24,
+      "ararat_fifo_recheck_retries": 62,
+      "pg_poll_mean_ms": 1.7531,
+      "pg_poll_ci95_ms": 0.0521,
+      "pg_poll_p95_ms": 2.2205,
+      "pg_poll_throughput_tasks_s": 1071.88,
+      "pg_skip_mean_ms": 1.3737,
+      "pg_skip_ci95_ms": 0.0946,
+      "pg_skip_p95_ms": 3.0834,
+      "pg_skip_throughput_tasks_s": 1349.91,
+      "pg_replay_mean_ms": 2.4999,
+      "pg_replay_ci95_ms": 0.0566,
+      "pg_replay_p95_ms": 3.1784,
+      "pg_replay_throughput_tasks_s": 768.33
+    },
+    {
+      "daemons": 4,
+      "ararat_mean_ms": 4.9605,
+      "ararat_ci95_ms": 0.4584,
+      "ararat_p95_ms": 10.2865,
+      "ararat_throughput_tasks_s": 778.5,
+      "ararat_recheck_retries": 12,
+      "ararat_transient_errors": 0,
+      "ararat_fifo_mean_ms": 9.6116,
+      "ararat_fifo_ci95_ms": 1.4498,
+      "ararat_fifo_p95_ms": 30.3128,
+      "ararat_fifo_throughput_tasks_s": 391.7,
+      "ararat_fifo_recheck_retries": 135,
+      "pg_poll_mean_ms": 3.2942,
+      "pg_poll_ci95_ms": 0.8622,
+      "pg_poll_p95_ms": 11.089,
+      "pg_poll_throughput_tasks_s": 1000.74,
+      "pg_skip_mean_ms": 2.0327,
+      "pg_skip_ci95_ms": 0.3305,
+      "pg_skip_p95_ms": 2.7772,
+      "pg_skip_throughput_tasks_s": 1672.71,
+      "pg_replay_mean_ms": 5.4486,
+      "pg_replay_ci95_ms": 2.0695,
+      "pg_replay_p95_ms": 12.615,
+      "pg_replay_throughput_tasks_s": 662.18
+    },
+    {
+      "daemons": 8,
+      "ararat_mean_ms": 9.5878,
+      "ararat_ci95_ms": 1.0061,
+      "ararat_p95_ms": 23.5626,
+      "ararat_throughput_tasks_s": 762.7,
+      "ararat_recheck_retries": 17,
+      "ararat_transient_errors": 0,
+      "ararat_fifo_mean_ms": 25.5297,
+      "ararat_fifo_ci95_ms": 4.3439,
+      "ararat_fifo_p95_ms": 87.4375,
+      "ararat_fifo_throughput_tasks_s": 296.44,
+      "ararat_fifo_recheck_retries": 240,
+      "pg_poll_mean_ms": 2.3947,
+      "pg_poll_ci95_ms": 0.7762,
+      "pg_poll_p95_ms": 4.2674,
+      "pg_poll_throughput_tasks_s": 1014.07,
+      "pg_skip_mean_ms": 2.608,
+      "pg_skip_ci95_ms": 0.1583,
+      "pg_skip_p95_ms": 4.1585,
+      "pg_skip_throughput_tasks_s": 2036.25,
+      "pg_replay_mean_ms": 5.1112,
+      "pg_replay_ci95_ms": 2.3243,
+      "pg_replay_p95_ms": 10.907,
+      "pg_replay_throughput_tasks_s": 642.86
+    },
+    {
+      "daemons": 16,
+      "ararat_mean_ms": 17.5181,
+      "ararat_ci95_ms": 1.6906,
+      "ararat_p95_ms": 36.683,
+      "ararat_throughput_tasks_s": 782.52,
+      "ararat_recheck_retries": 6,
+      "ararat_transient_errors": 0,
+      "ararat_fifo_mean_ms": 48.5102,
+      "ararat_fifo_ci95_ms": 9.0298,
+      "ararat_fifo_p95_ms": 144.5367,
+      "ararat_fifo_throughput_tasks_s": 300.85,
+      "ararat_fifo_recheck_retries": 223,
+      "pg_poll_mean_ms": 3.1093,
+      "pg_poll_ci95_ms": 0.6198,
+      "pg_poll_p95_ms": 8.4774,
+      "pg_poll_throughput_tasks_s": 722.32,
+      "pg_skip_mean_ms": 4.0931,
+      "pg_skip_ci95_ms": 0.3664,
+      "pg_skip_p95_ms": 10.0601,
+      "pg_skip_throughput_tasks_s": 1907.21,
+      "pg_replay_mean_ms": 4.3522,
+      "pg_replay_ci95_ms": 0.9077,
+      "pg_replay_p95_ms": 12.2695,
+      "pg_replay_throughput_tasks_s": 544.04
+    }
+  ],
+  "qoe_stalls": {
+    "ararat_swap_stall_mean_s": 0.002977,
+    "ararat_swap_stall_std_s": 0.000843,
+    "centralized_restart_stall_mean_s": 0.3175,
+    "centralized_restart_stall_std_s": 0.0419
+  },
+  "qoe_evaluation": {
+    "ararat_means": [
+      6.9052,
+      6.9054,
+      7.2819,
+      7.3085,
+      6.5657
+    ],
+    "ararat_ci": [
+      0.0068,
+      0.0068,
+      0.0053,
+      0.0042,
+      0.0135
+    ],
+    "centralized_means": [
+      6.6876,
+      6.6934,
+      5.7196,
+      6.8738,
+      4.9878
+    ],
+    "centralized_ci": [
+      0.0152,
+      0.0157,
+      0.0333,
+      0.0139,
+      0.0383
+    ],
+    "overall_ararat_mean": 6.993,
+    "overall_ararat_ci": 0.004,
+    "overall_centralized_mean": 6.192,
+    "overall_centralized_ci": 0.013,
+    "qoe_gain_pct": 12.93
+  },
+  "telemetry_filtration": {
+    "gamma_band_power": 0.0141,
+    "snr_db": 7.52,
+    "raw_payload_bytes": 240000,
+    "biomarker_payload_bytes": 73,
+    "filtration_pct": 99.9696
+  },
+  "cost_model": {
+    "core_cost": 15.0,
+    "edge_cost": 8.0,
+    "cost_saving_pct": 46.67,
+    "sensitivity": [
+      {
+        "price_ratio": 0.1,
+        "core_cost": 10.0,
+        "edge_cost": 6.0,
+        "saving_pct": 40.0
+      },
+      {
+        "price_ratio": 0.2,
+        "core_cost": 15.0,
+        "edge_cost": 8.0,
+        "saving_pct": 46.6667
+      },
+      {
+        "price_ratio": 0.5,
+        "core_cost": 30.0,
+        "edge_cost": 14.0,
+        "saving_pct": 53.3333
+      },
+      {
+        "price_ratio": 1.0,
+        "core_cost": 55.0,
+        "edge_cost": 24.0,
+        "saving_pct": 56.3636
+      },
+      {
+        "price_ratio": 2.0,
+        "core_cost": 105.0,
+        "edge_cost": 44.0,
+        "saving_pct": 58.0952
+      }
+    ]
+  }
+}

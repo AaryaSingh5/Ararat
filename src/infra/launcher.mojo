@@ -43,7 +43,6 @@ struct ServiceLauncher:
         var max_retries = 3
         var attempt = 0
         var success = False
-        var last_error = Error("Service execution failed")
         
         while attempt < max_retries and not success:
             attempt += 1
@@ -54,10 +53,9 @@ struct ServiceLauncher:
                 print("   [Launcher] Service execution completed successfully.")
                 success = True
             except err:
-                last_error = Error(String(err))
                 if attempt == max_retries:
                     print("   [Launcher] ERROR: All " + String(max_retries) + " attempts failed for " + image + ": " + String(err))
-                    raise last_error^
+                    raise Error(String(err))
 
 
 

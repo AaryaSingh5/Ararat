@@ -1,83 +1,23 @@
-import matplotlib.pyplot as plt
-import numpy as np
 import csv
 import os
+import shutil
+import matplotlib.pyplot as plt
+import numpy as np
 
-# Set professional font and style settings
 plt.rcParams.update({
     'font.family': 'serif',
-    'font.size': 10,
-    'axes.labelsize': 10,
-    'axes.titlesize': 11,
-    'xtick.labelsize': 9,
-    'ytick.labelsize': 9,
-    'legend.fontsize': 9,
+    'font.size': 9,
+    'axes.labelsize': 9,
+    'axes.titlesize': 10,
+    'xtick.labelsize': 8,
+    'ytick.labelsize': 8,
+    'legend.fontsize': 7.5,
     'grid.alpha': 0.3,
-    'grid.linestyle': '--'
+    'grid.linestyle': '--',
 })
 
-# Locate the CSV file dynamically (prefer scripts/ folder, fallback if run from within scripts/)
-search_paths = [
-    'scripts/evaluation_metrics.csv',
-    'evaluation_metrics.csv',
-    '../scripts/evaluation_metrics.csv',
-    '../../scripts/evaluation_metrics.csv'
-]
-csv_path = None
-for path in search_paths:
-    if os.path.exists(path):
-        csv_path = path
-        break
 
-if csv_path is None:
-    raise FileNotFoundError("Could not find scripts/evaluation_metrics.csv in search paths.")
-
-# Load data from the CSV file
-segments = []
-ararat_qoe = []
-ararat_ci = []
-centralized_qoe = []
-centralized_ci = []
-core_cost = 15.0
-edge_cost = 8.0
-
-price_ratios = []
-sensitivity_savings = []
-daemons = []
-ararat_lat_ms = []
-temporal_lat_ms = []
-airflow_lat_ms = []
-
-with open(csv_path, 'r') as f:
-    reader = csv.DictReader(f)
-    for row in reader:
-        segments.append(int(row['segment']))
-        if 'ararat_qoe_mean' in row and row['ararat_qoe_mean']:
-            ararat_qoe.append(float(row['ararat_qoe_mean']))
-            ararat_ci.append(float(row['ararat_qoe_ci']))
-            centralized_qoe.append(float(row['centralized_qoe_mean']))
-            centralized_ci.append(float(row['centralized_qoe_ci']))
-        core_cost = float(row['core_cost'])
-        edge_cost = float(row['edge_cost'])
-        if 'price_ratio' in row and row['price_ratio']:
-            price_ratios.append(float(row['price_ratio']))
-            sensitivity_savings.append(float(row['sensitivity_saving']))
-            daemons.append(int(row['daemons']))
-            ararat_lat_ms.append(float(row['ararat_lat_ms']))
-            temporal_lat_ms.append(float(row['temporal_lat_ms']))
-            airflow_lat_ms.append(float(row['airflow_lat_ms']))
-
-segments = np.array(segments)
-ararat_qoe = np.array(ararat_qoe)
-ararat_ci = np.array(ararat_ci)
-centralized_qoe = np.array(centralized_qoe)
-centralized_ci = np.array(centralized_ci)
-
-alpha = 1.0
-beta = 1.0
-gamma = 4.3
-
-def calculate_qoe(bitrates, stalls):
+def calculate_qoe(bitrates, stalls, alpha=1.0, beta=1.0, gamma=4.3):
     qoe_scores = []
     prev_r = 0.0
     for r, t in zip(bitrates, stalls):
@@ -91,79 +31,155 @@ def calculate_qoe(bitrates, stalls):
         prev_r = safe_r
     return qoe_scores
 
-# Create a 2x2 multi-panel figure
-fig, ((ax1, ax2), (ax3, ax4)) = plt.subplots(2, 2, figsize=(8.0, 3.8))
 
-# Subplot 1: QoE Comparison over segments with empirical 95% Confidence Intervals
-ax1.plot(segments, ararat_qoe, marker='o', linewidth=1.5, color='#1f77b4', label='Ararat (Edge)')
-ax1.fill_between(segments, ararat_qoe - ararat_ci, ararat_qoe + ararat_ci, color='#1f77b4', alpha=0.18)
-ax1.plot(segments, centralized_qoe, marker='s', linewidth=1.5, color='#d62728', linestyle='--', label='Centralized (Core)')
-ax1.fill_between(segments, centralized_qoe - centralized_ci, centralized_qoe + centralized_ci, color='#d62728', alpha=0.18)
-ax1.set_xlabel('Execution Segment')
-ax1.set_ylabel('QoE Score')
-ax1.set_title('(a) QoE Stability (50 Trials, 95% CI)')
-ax1.set_xticks(segments)
-ax1.grid(True)
-ax1.legend(loc='lower left', fontsize=8)
+def locate_csv():
+    search_paths = [
+        'scripts/evaluation_metrics.csv',
+        'evaluation_metrics.csv',
+        '../scripts/evaluation_metrics.csv',
+        '../../scripts/evaluation_metrics.csv',
+    ]
+    for path in search_paths:
+        if os.path.exists(path):
+            return path
+    raise FileNotFoundError("Could not find scripts/evaluation_metrics.csv in search paths.")
 
-# Subplot 2: Network Cost Comparison Bar Chart
-categories = ['Centralized\nCore', 'Ararat\nEdge']
-costs = [core_cost, edge_cost]
-bars = ax2.bar(categories, costs, color=['#d62728', '#1f77b4'], width=0.45)
-ax2.set_ylabel('Cost (Units)')
-ax2.set_title('(b) Core Network Cost')
-ax2.set_ylim(0, 18)
-ax2.grid(True, axis='y')
-for bar in bars:
-    height = bar.get_height()
-    ax2.annotate(f'{height:.1f}',
-                xy=(bar.get_x() + bar.get_width() / 2, height),
-                xytext=(0, 3),
-                textcoords="offset points",
-                ha='center', va='bottom', fontsize=8, fontweight='bold')
 
-# Subplot 3: Parameter Sensitivity Analysis (Cost Savings vs Price Ratio)
-if price_ratios:
-    ax3.plot(price_ratios, sensitivity_savings, marker='^', color='#2ca02c', linewidth=1.5, label='Cost Savings %')
+def main():
+    csv_path = locate_csv()
+
+    segments = []
+    ararat_qoe, ararat_ci = [], []
+    centralized_qoe, centralized_ci = [], []
+    core_cost, edge_cost = 15.0, 8.0
+    price_ratios, sensitivity_savings = [], []
+    daemons = []
+    ararat_lat_ms, ararat_lat_ci = [], []
+    ararat_fifo_ms, ararat_fifo_ci = [], []
+    pg_replay_lat_ms, pg_replay_ci = [], []
+    pg_poll_lat_ms, pg_poll_ci = [], []
+    pg_skip_lat_ms, pg_skip_ci = [], []
+
+    with open(csv_path, 'r') as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            segments.append(int(row['segment']))
+            ararat_qoe.append(float(row['ararat_qoe_mean']))
+            ararat_ci.append(float(row['ararat_qoe_ci']))
+            centralized_qoe.append(float(row['centralized_qoe_mean']))
+            centralized_ci.append(float(row['centralized_qoe_ci']))
+            core_cost = float(row['core_cost'])
+            edge_cost = float(row['edge_cost'])
+            price_ratios.append(float(row['price_ratio']))
+            sensitivity_savings.append(float(row['sensitivity_saving']))
+            daemons.append(int(row['daemons']))
+            ararat_lat_ms.append(float(row['ararat_lat_ms']))
+            ararat_lat_ci.append(float(row.get('ararat_lat_ci', 0.0)))
+            if 'ararat_fifo_lat_ms' in row and row['ararat_fifo_lat_ms']:
+                ararat_fifo_ms.append(float(row['ararat_fifo_lat_ms']))
+                ararat_fifo_ci.append(float(row.get('ararat_fifo_ci', 0.0)))
+            pg_replay_lat_ms.append(float(row.get('pg_replay_lat_ms', row.get('temporal_lat_ms', 0.0))))
+            pg_replay_ci.append(float(row.get('pg_replay_ci', 0.0)))
+            pg_poll_lat_ms.append(float(row.get('pg_poll_lat_ms', row.get('airflow_lat_ms', 0.0))))
+            pg_poll_ci.append(float(row.get('pg_poll_ci', 0.0)))
+            if 'pg_skip_lat_ms' in row and row['pg_skip_lat_ms']:
+                pg_skip_lat_ms.append(float(row['pg_skip_lat_ms']))
+                pg_skip_ci.append(float(row.get('pg_skip_ci', 0.0)))
+
+    segments = np.array(segments)
+    ararat_qoe = np.array(ararat_qoe)
+    ararat_ci = np.array(ararat_ci)
+    centralized_qoe = np.array(centralized_qoe)
+    centralized_ci = np.array(centralized_ci)
+
+    fig, ((ax1, ax2), (ax3, ax4)) = plt.subplots(2, 2, figsize=(8.2, 4.4))
+
+    # (a) Trace-driven QoE over segments with 95% CI of the mean
+    ax1.plot(segments, ararat_qoe, marker='o', linewidth=1.5, color='#1f77b4', label='Ararat (Live Hot-Swap)')
+    ax1.fill_between(segments, ararat_qoe - ararat_ci, ararat_qoe + ararat_ci, color='#1f77b4', alpha=0.18)
+    ax1.plot(segments, centralized_qoe, marker='s', linewidth=1.5, color='#d62728', linestyle='--', label='Centralized (Restart)')
+    ax1.fill_between(segments, centralized_qoe - centralized_ci, centralized_qoe + centralized_ci, color='#d62728', alpha=0.18)
+    ax1.set_xlabel('Execution Segment')
+    ax1.set_ylabel('QoE Score')
+    ax1.set_title('(a) QoE Stability (50 Trials, 95% CI)')
+    ax1.set_xticks(segments)
+    ax1.grid(True)
+    ax1.legend(loc='lower left')
+
+    # (b) Core Network Cost Comparison
+    categories = ['Centralized\nCore', 'Ararat\nEdge']
+    costs = [core_cost, edge_cost]
+    bars = ax2.bar(categories, costs, color=['#d62728', '#1f77b4'], width=0.45)
+    ax2.set_ylabel('Cost (Units)')
+    ax2.set_title('(b) Core Network Cost')
+    ax2.set_ylim(0, max(costs) * 1.25)
+    ax2.grid(True, axis='y')
+    for bar in bars:
+        height = bar.get_height()
+        ax2.annotate(
+            f'{height:.1f}',
+            xy=(bar.get_x() + bar.get_width() / 2, height),
+            xytext=(0, 3),
+            textcoords="offset points",
+            ha='center',
+            va='bottom',
+            fontsize=8,
+            fontweight='bold',
+        )
+
+    # (c) Parameter Sensitivity Analysis (Exact wb/wc sweep)
+    ax3.plot(price_ratios, sensitivity_savings, marker='^', color='#2ca02c', linewidth=1.5, label='Cost Savings (%)')
     ax3.set_xlabel(r'Price Ratio ($w_b / w_c$)')
     ax3.set_ylabel('Savings (%)')
-    ax3.set_title(r'(c) Sensitivity to $w_b/w_c$ Ratio')
+    ax3.set_title(r'(c) Sensitivity to $w_b / w_c$ Ratio')
     ax3.set_xscale('log')
-    ax3.set_ylim(20, 60)
+    ax3.set_ylim(20, 65)
     ax3.grid(True)
-    ax3.legend(loc='lower right', fontsize=8)
+    ax3.legend(loc='lower right')
 
-# Subplot 4: Multi-Daemon Concurrency Scaling Benchmark vs Baselines
-if daemons:
-    ax4.plot(daemons, ararat_lat_ms, marker='o', linewidth=1.5, color='#1f77b4', label='Ararat (Mojo/Neo4j)')
-    ax4.plot(daemons, temporal_lat_ms, marker='^', linewidth=1.5, color='#ff7f0e', linestyle='-.', label='Temporal Baseline')
-    ax4.plot(daemons, airflow_lat_ms, marker='x', linewidth=1.5, color='#d62728', linestyle='--', label='Airflow Baseline')
-    ax4.set_xlabel('Concurrent Daemons')
-    ax4.set_ylabel('Dispatch Latency (ms)')
-    ax4.set_title('(d) Task Dispatch Concurrency Scaling')
+    # (d) Live Multi-Daemon Concurrency Scaling
+    if ararat_fifo_ms:
+        ax4.errorbar(
+            daemons, ararat_fifo_ms, yerr=ararat_fifo_ci if any(ararat_fifo_ci) else None,
+            marker='v', linewidth=1.2, capsize=2, color='#9467bd', linestyle=':', label='Neo4j (Naive FIFO)'
+        )
+    ax4.errorbar(
+        daemons, ararat_lat_ms, yerr=ararat_lat_ci if any(ararat_lat_ci) else None,
+        marker='o', linewidth=1.6, capsize=2, color='#1f77b4', label='Ararat Neo4j (Spread)'
+    )
+    if pg_skip_lat_ms:
+        ax4.errorbar(
+            daemons, pg_skip_lat_ms, yerr=pg_skip_ci if any(pg_skip_ci) else None,
+            marker='d', linewidth=1.4, capsize=2, color='#2ca02c', linestyle=':', label='PostgreSQL (SKIP LOCKED)'
+        )
+    ax4.errorbar(
+        daemons, pg_replay_lat_ms, yerr=pg_replay_ci if any(pg_replay_ci) else None,
+        marker='^', linewidth=1.4, capsize=2, color='#ff7f0e', linestyle='-.', label='PostgreSQL (Event Replay)'
+    )
+    ax4.errorbar(
+        daemons, pg_poll_lat_ms, yerr=pg_poll_ci if any(pg_poll_ci) else None,
+        marker='x', linewidth=1.4, capsize=2, color='#d62728', linestyle='--', label='PostgreSQL (Row-Lock Poll)'
+    )
+    ax4.set_xlabel('Concurrent Worker Daemons')
+    ax4.set_ylabel('Mean Claim Latency (ms)')
+    ax4.set_title('(d) Live Task-Claim Concurrency Scaling')
     ax4.set_xticks(daemons)
     ax4.grid(True)
-    ax4.legend(loc='upper left', fontsize=8)
+    ax4.legend(loc='upper left', fontsize=7)
 
-plt.tight_layout()
+    plt.tight_layout()
 
-# Locate/determine output directory (prefer scripts/ folder, fallback if run from within scripts/)
-plot_dir = 'scripts'
-if not os.path.exists(plot_dir):
-    if os.path.exists('../scripts'):
-        plot_dir = '../scripts'
-    else:
-        plot_dir = '.'
+    plot_dir = 'scripts' if os.path.exists('scripts') else ('../scripts' if os.path.exists('../scripts') else '.')
+    plot_filename = os.path.join(plot_dir, 'evaluation_results.pdf')
+    plt.savefig(plot_filename, bbox_inches='tight')
 
-plot_filename = os.path.join(plot_dir, 'evaluation_results.pdf')
-plt.savefig(plot_filename, bbox_inches='tight')
+    paper_plot_filename = os.path.join('_paper', 'evaluation_results.pdf')
+    if os.path.exists('_paper'):
+        shutil.copyfile(plot_filename, paper_plot_filename)
+        print(f"Copied {plot_filename} to {paper_plot_filename}")
 
-# Copy to _paper/src/ evaluation_results.pdf if _paper/src exists
-paper_plot_filename = os.path.join('_paper', 'src', 'evaluation_results.pdf')
-if os.path.exists(os.path.dirname(paper_plot_filename)):
-    import shutil
-    shutil.copyfile(plot_filename, paper_plot_filename)
-    print(f"Copied {plot_filename} to {paper_plot_filename}")
+    print(f"Successfully generated {plot_filename} from {csv_path}")
 
-print(f"Successfully generated {plot_filename} from {csv_path}")
 
+if __name__ == "__main__":
+    main()

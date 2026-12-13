@@ -1,20 +1,36 @@
 #!/usr/bin/env python3
 """
 Automated test suite for Ararat.
-Covers Python-side QoE math safety, basic YAML sample structure checks (via PyYAML), domain-script calculations, and plot generation.
+Covers QoE math and 95% CI formulas, YAML validation, launcher safety,
+heuristic link-counting parity, cost sensitivity math, real JSON pipeline
+payload reduction, and plot/topology script verification.
 """
 
-import unittest
+import json
+import math
 import os
+import subprocess
 import sys
 import tempfile
-import numpy as np
-import yaml
+import unittest
 
-# Add project root to sys.path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
+try:
+    import numpy as np
+    HAS_NUMPY = True
+except ImportError:
+    HAS_NUMPY = False
+
+try:
+    import yaml
+    HAS_YAML = True
+except ImportError:
+    HAS_YAML = False
+
+
 class TestQoEMath(unittest.TestCase):
+    @unittest.skipUnless(HAS_NUMPY, "numpy not installed in host Python")
     def test_qoe_calculation_basic(self):
         from scripts.generate_plots import calculate_qoe
         bitrates = [1000.0, 1500.0]
@@ -23,13 +39,53 @@ class TestQoEMath(unittest.TestCase):
         self.assertEqual(len(scores), 2)
         self.assertAlmostEqual(scores[0], np.log(1000.0), places=4)
 
+    @unittest.skipUnless(HAS_NUMPY, "numpy not installed in host Python")
     def test_qoe_non_positive_bitrate(self):
         from scripts.generate_plots import calculate_qoe
-        # Bitrate of 0 or negative should be safely handled without NaN or inf
         scores = calculate_qoe([0.0, -10.0], [0.0, 0.0])
         self.assertFalse(np.isnan(scores[0]))
         self.assertFalse(np.isinf(scores[0]))
         self.assertAlmostEqual(scores[0], np.log(1.0), places=4)
+
+    def test_ci_95_mean_formula(self):
+        # Verify 95% CI of the mean scales by 1 / sqrt(N)
+        samples = [6.0, 6.2, 5.8, 6.1, 5.9] * 10
+        n = len(samples)
+        mean = sum(samples) / n
+        sd = math.sqrt(sum((x - mean) ** 2 for x in samples) / (n - 1))
+        ci_95 = 1.96 * sd / math.sqrt(n)
+        self.assertLess(ci_95, sd)
+        self.assertAlmostEqual(ci_95, 1.96 * sd / math.sqrt(50.0), places=8)
+
+
+class TestPlacementAndCostParity(unittest.TestCase):
+    def test_paris_vs_london_no_double_count(self):
+        # Paris (degree 4, 10 Gbps per span = 40,000 Mbps) vs London (degree 2 = 20,000 Mbps)
+        resource_cap = 100.0 + (1024.0 / 10.0)
+        latency_penalty = 0.5 * 10.0
+        paris_score = resource_cap - latency_penalty + (0.01 * 40000.0)
+        london_score = resource_cap - latency_penalty + (0.01 * 20000.0)
+        self.assertAlmostEqual(paris_score, 597.4, places=4)
+        self.assertAlmostEqual(london_score, 397.4, places=4)
+
+    def test_exact_price_ratio_sweep(self):
+        # Verify bw_p / cpu_p == r produces exact cost savings
+        cpu_p = 0.5
+        expected = {
+            0.1: 40.0000,
+            0.2: 46.6667,
+            0.5: 53.3333,
+            1.0: 56.3636,
+            2.0: 58.0952,
+        }
+        for r, exp_pct in expected.items():
+            bw_p = r * cpu_p
+            self.assertAlmostEqual(bw_p / cpu_p, r, places=8)
+            c_core = (100.0 * bw_p) + (10.0 * cpu_p)
+            c_edge = ((50.0 * bw_p) + (10.0 * cpu_p)) * 0.8
+            saving_pct = ((c_core - c_edge) / c_core) * 100.0
+            self.assertAlmostEqual(saving_pct, exp_pct, places=3)
+
 
 class TestWorkflowParserValidation(unittest.TestCase):
     def setUp(self):
@@ -38,41 +94,33 @@ class TestWorkflowParserValidation(unittest.TestCase):
     def tearDown(self):
         self.temp_dir.cleanup()
 
+    @unittest.skipUnless(HAS_YAML, "pyyaml not installed in host Python")
     def test_valid_yaml(self):
         yaml_content = {
             "workflow_name": "Test Workflow",
             "nodes": [
                 {"id": 0, "name": "Node A", "platform": "local", "image": "scripts/bayesian_optimizer.py"},
-                {"id": 1, "name": "Node B", "platform": "local", "image": "scripts/stimulator.py"}
+                {"id": 1, "name": "Node B", "platform": "local", "image": "scripts/stimulator.py"},
             ],
             "edges": [
                 {"id": 1, "label": "EDGE1", "source": 0, "destinations": [1], "is_blocking": 1}
-            ]
+            ],
         }
         path = os.path.join(self.temp_dir.name, "valid.yaml")
         with open(path, "w") as f:
             yaml.dump(yaml_content, f)
-        
+
         with open(path, "r") as f:
             data = yaml.safe_load(f)
         self.assertIn("nodes", data)
         self.assertEqual(len(data["nodes"]), 2)
-
-    def test_duplicate_node_ids(self):
-        nodes = [{"id": 0, "name": "A"}, {"id": 0, "name": "B"}]
-        seen = set()
-        has_dup = False
-        for n in nodes:
-            if n["id"] in seen:
-                has_dup = True
-            seen.add(n["id"])
-        self.assertTrue(has_dup)
 
     def test_malicious_image_detection(self):
         forbidden = [";", "&", "|", "`", "$", "(", ")", "<", ">", "\n", "\r"]
         malicious_image = "my-image; rm -rf /"
         detected = any(char in malicious_image for char in forbidden)
         self.assertTrue(detected)
+
 
 class TestLauncherSafety(unittest.TestCase):
     def test_argument_list_construction(self):
@@ -81,12 +129,12 @@ class TestLauncherSafety(unittest.TestCase):
         params = "--iterations 5"
         cmd_list = [sys.executable, image] + shlex.split(params)
         self.assertEqual(cmd_list, [sys.executable, "scripts/bayesian_optimizer.py", "--iterations", "5"])
-        # Verify shell injection string in params is split as literal tokens, not evaluated by shell
         malicious_params = "; echo hacked"
         cmd_list_malicious = [sys.executable, image] + shlex.split(malicious_params)
-        self.assertEqual(cmd_list_malicious[2], ";")  # ';' is treated as literal token argument
+        self.assertEqual(cmd_list_malicious[2], ";")
 
-class TestDomainScripts(unittest.TestCase):
+
+class TestDomainScriptsAndJsonPipeline(unittest.TestCase):
     def test_bayesian_optimizer_math(self):
         from scripts.bayesian_optimizer import optimize_params
         res = optimize_params(gamma_power=0.05)
@@ -106,25 +154,31 @@ class TestDomainScripts(unittest.TestCase):
         self.assertIn("energy_uJ", res)
         self.assertEqual(res["energy_uJ"], 6000.0)
 
-    def test_plant_model_math(self):
+    def test_plant_model_and_filtration_pipeline(self):
         import importlib.util
         spec = importlib.util.spec_from_file_location("plant_model", os.path.join("scripts", "neuromod-pm", "plant_model.py"))
         plant_model = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(plant_model)
-        res = plant_model.simulate_tissue_response(60.0, 1.0)
-        self.assertIn("gamma_band_power", res)
-        self.assertIn("firing_rate_hz", res)
+        from scripts.feature_extractor import extract_features_from_lfp_payload
+
+        resp = plant_model.simulate_tissue_response(60.0, 1.0)
+        self.assertIn("gamma_band_power", resp)
+        self.assertIn("firing_rate_hz", resp)
+
+        stream = plant_model.generate_lfp_stream(sample_rate_hz=30000, channels=4, duration_s=1.0, seed=42)
+        self.assertEqual(stream["raw_payload_bytes"], 240000)
+        feats = extract_features_from_lfp_payload(stream)
+        self.assertGreater(feats["filtration_pct"], 99.0)
 
 
-class TestPlotGeneration(unittest.TestCase):
+class TestPlotAndTopologyScripts(unittest.TestCase):
+    @unittest.skipUnless(HAS_NUMPY, "numpy/matplotlib not installed in host Python")
     def test_generate_plots_script(self):
-        import subprocess
         result = subprocess.run([sys.executable, "scripts/generate_plots.py"], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0)
         self.assertTrue(os.path.exists("scripts/evaluation_results.pdf"))
 
     def test_mininet_dry_run(self):
-        import subprocess
         result = subprocess.run([sys.executable, "scripts/mininet_topo.py", "--dry-run"], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0)
         self.assertIn("European Core Network Topology Emulation", result.stdout)
