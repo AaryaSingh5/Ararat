@@ -119,4 +119,4 @@ def run_api() raises:
 
 ## 3. Northbound HTTP Control Interface
 
-When Neo4j is running, `scripts/northbound_api.py` exposes `GET /health`, `GET /topology`, and `POST /hotswap` to inspect workflow state and commit atomic hyperedge updates over HTTP without restarting workers.
+When Neo4j is running, `scripts/northbound_api.py` exposes `GET /health`, `GET /topology`, `POST /hotswap`, `GET /policy`, and `POST /policy` to inspect workflow state, switch active energy/carbon/cost placement policies, and commit atomic hyperedge updates over HTTP without restarting workers.

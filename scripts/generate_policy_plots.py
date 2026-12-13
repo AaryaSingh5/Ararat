@@ -123,31 +123,29 @@ def main():
         fx, fy = zip(*frontier)
         ax3.plot(fx, fy, color="#d62728", linestyle="--", linewidth=1.6, label="Pareto frontier")
 
-    # Highlight key named presets from s16 (except CoarseGrained which is off-scale in cost/power if far away)
-    markers = {
-        "LATENCY_FIRST": ("Latency-First", "#1f77b4", "s", (6, -12)),
-        "ENERGY_AWARE": ("Energy-Aware", "#2ca02c", "^", (8, -4)),
-        "COST_AWARE": ("Cost-Aware", "#ff7f0e", "D", (8, 5)),
-        "BALANCED_GREEN": ("Balanced-Green", "#9467bd", "*", (-12, -16)),
-    }
-    for row in s16:
-        pol = row["policy"]
-        if pol in markers:
-            lbl, col, mk, offset = markers[pol]
-            ax3.scatter(
-                [row["total_cost_hr"]], [row["total_power_w"]],
-                color=col, marker=mk, s=95 if mk == "*" else 65,
-                edgecolors="black", linewidths=0.7, zorder=5,
-            )
-            ax3.annotate(
-                lbl,
-                xy=(row["total_cost_hr"], row["total_power_w"]),
-                xytext=offset,
-                textcoords="offset points",
-                fontsize=6.8,
-                fontweight="bold",
-                color=col,
-            )
+    # Highlight key named presets from s16
+    s16_map = {r["policy"]: r for r in s16}
+    highlights = [
+        ("LATENCY_FIRST", "Latency-First", "#1f77b4", "s", (-58, 6)),
+        ("ENERGY_AWARE", "Energy / Bal. Green", "#2ca02c", "*", (-72, -14)),
+        ("COST_AWARE", "Cost-Aware", "#ff7f0e", "D", (8, -4)),
+    ]
+    for pol, lbl, col, mk, offset in highlights:
+        row = s16_map[pol]
+        ax3.scatter(
+            [row["total_cost_hr"]], [row["total_power_w"]],
+            color=col, marker=mk, s=110 if mk == "*" else 65,
+            edgecolors="black", linewidths=0.7, zorder=5,
+        )
+        ax3.annotate(
+            lbl,
+            xy=(row["total_cost_hr"], row["total_power_w"]),
+            xytext=offset,
+            textcoords="offset points",
+            fontsize=6.8,
+            fontweight="bold",
+            color=col,
+        )
 
     cbar = fig.colorbar(sc, ax=ax3, fraction=0.046, pad=0.03)
     cbar.set_label("Active Hosts", fontsize=7.5)
