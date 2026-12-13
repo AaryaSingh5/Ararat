@@ -71,7 +71,7 @@ Supports both **Synchronous (Blocking)** hyperedges (`CONFIRMED` ACK semantics) 
 [src/optimization/heuristics.mojo](src/optimization/heuristics.mojo) implements `FineGrainedHeuristic` ($O(|V| \cdot |E|)$ flat-link scan) evaluating available CPU, memory, incident link latency, and aggregate outgoing link bandwidth alongside resource deduction (`reserve_resources`), `BandwidthAllocator`, and `CoarseGrainedHeuristic`. On the 12-node European Core topology ([src/sim/topology.mojo](src/sim/topology.mojo)), Paris (degree 4, 40 Gbps aggregate span bandwidth) scores `597.4` vs `397.4` for peripheral degree-2 nodes such as London; across a 3-tier Edge, Fog, and Cloud compute continuum, sequential placement preserves Edge capacity before spilling into Fog and Cloud (`15.5 ms` vs `38.5 ms` for CPU-greedy scheduling).
 
 ### Reproducible Live Benchmarks
-`scripts/run_benchmarks.py` and `scripts/run_continuum_benchmarks.py` execute empirical evaluations against live **Neo4j 5.x**, **PostgreSQL 16**, and compiled **Mojo 0.26.3** runtimes, measuring primitive latencies, 1-to-16 worker concurrency scaling (vs PostgreSQL row-lock polling, `SKIP LOCKED`, and append-only event replay), candidate window ablation ($W \in \{1, 4, 8, 16, 32, 64\}$), DHG graph-size scaling (`10..250` nodes), sync vs async thin-edge RTT tiers, measured 30 kHz LFP uplink scaling (`1..16` streams, `99.97%` filtration), 3-tier continuum placement spillover, trace-driven 50-trial QoE stability with 95% confidence intervals, and cost sensitivity across $w_b / w_c \in [0.1, 2.0]$.
+`scripts/run_benchmarks.py`, `scripts/run_continuum_benchmarks.py`, and `scripts/run_resilience_benchmarks.py` execute empirical evaluations against live **Neo4j 5.x**, **PostgreSQL 16**, and compiled **Mojo 0.26.3** runtimes, measuring primitive latencies, 1-to-16 worker concurrency scaling (vs PostgreSQL row-lock polling, `SKIP LOCKED`, and append-only event replay), candidate window ablation ($W \in \{1, 4, 8, 16, 32, 64\}$), DHG graph-size scaling (`10..250` nodes), sync vs async thin-edge RTT tiers, measured 30 kHz LFP uplink scaling (`1..16` streams, `99.97%` filtration), 3-tier continuum placement spillover, $(\lambda, \mu)$ sensitivity, fault-injection resilience, live Northbound HTTP API latency, trace-driven 50-trial QoE stability with 95% confidence intervals, and cost sensitivity across $w_b / w_c \in [0.1, 2.0]$.
 
 ---
 
@@ -88,12 +88,14 @@ Ararat/
 ├── scripts/
 │   ├── run_benchmarks.py            # Live Neo4j & PostgreSQL core benchmark suite
 │   ├── run_continuum_benchmarks.py  # Live compute continuum scaling & spillover suite
+│   ├── run_resilience_benchmarks.py # Fault-injection, Northbound HTTP, & (lambda, mu) suite
 │   ├── bench_heuristic.mojo         # Compiled Mojo placement & spillover benchmark
 │   ├── northbound_api.py            # Northbound HTTP API for live topology & hot-swaps
 │   ├── mininet_topo.py              # Mininet 12-node network emulation (100 Mbps, 10 ms tc)
 │   ├── evaluation_metrics.csv       # Empirical benchmark metrics exported for plotting
 │   ├── generate_plots.py            # Core 4-panel evaluation figure generator
 │   ├── generate_continuum_plots.py  # Compute continuum placement & control-plane figures
+│   ├── generate_resilience_plot.py  # Placement sensitivity & HTTP API figure generator
 │   ├── bayesian_optimizer.py        # GP-UCB stimulation parameter optimizer
 │   ├── feature_extractor.py         # LFP gamma-band biomarker extractor
 │   ├── stimulator.py                # Pulse delivery agent
@@ -122,13 +124,15 @@ bash setup.sh
    export NEO4J_PASSWORD=araratbench
    python3 scripts/run_benchmarks.py
    python3 scripts/run_continuum_benchmarks.py
+   python3 scripts/run_resilience_benchmarks.py
    ```
-   These capture environment metadata, run live primitive microbenchmarks, 1-to-16 concurrent worker scaling, window ablation, DHG scaling, continuum placement spillover, telemetry filtration, and trace-driven QoE evaluations, outputting `scripts/benchmark_results.json`, `scripts/continuum_results.json`, and `scripts/evaluation_metrics.csv`.
+   These capture environment metadata and execute the full live benchmark suites, outputting `scripts/benchmark_results.json`, `scripts/continuum_results.json`, `scripts/resilience_results.json`, and `scripts/evaluation_metrics.csv`.
 
 2. Regenerate the evaluation figures:
    ```bash
    pixi run python scripts/generate_plots.py
    pixi run python scripts/generate_continuum_plots.py
+   pixi run python scripts/generate_resilience_plot.py
    ```
 
 ### Running Use Cases, CLI, and Tests
