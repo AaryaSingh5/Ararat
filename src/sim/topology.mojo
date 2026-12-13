@@ -31,9 +31,29 @@ struct EuropeanCoreTopology:
         cities.append("Madrid")
         cities.append("Rome")
         cities.append("Frankfurt")
+
+        # 2023 EEA country-level GHG electricity intensity benchmarks (gCO2e/kWh)
+        # with national equivalents for UK (175) and Switzerland (30)
+        var carbon = List[Float64]()
+        carbon.append(175.0)  # London (UK)
+        carbon.append(50.0)   # Paris (France)
+        carbon.append(263.0)  # Amsterdam (Netherlands)
+        carbon.append(329.0)  # Berlin (Germany)
+        carbon.append(85.0)   # Vienna (Austria)
+        carbon.append(614.0)  # Warsaw (Poland)
+        carbon.append(440.0)  # Prague (Czechia)
+        carbon.append(30.0)   # Zurich (Switzerland)
+        carbon.append(225.0)  # Milan (Italy)
+        carbon.append(176.0)  # Madrid (Spain)
+        carbon.append(225.0)  # Rome (Italy)
+        carbon.append(329.0)  # Frankfurt (Germany)
+
         for i in range(len(cities)):
-            # Initializing with standard edge resource capacities
-            self.nodes.append(Node(i, cities[i], 100.0, 1024.0)) # 100 CPU units, 1GB RAM
+            # Initializing regional PoPs with uniform compute specs (100 CPU, 1GB RAM)
+            # and representative rack TDP/PUE/cost profiles (100W idle, 300W peak, PUE 1.25)
+            self.nodes.append(
+                Node(i, cities[i], 100.0, 1024.0, 100.0, 300.0, 1.25, carbon[i], 0.05)
+            )
             
     def initialize_links(mut self):
         # Default research parameters for the topology
@@ -62,8 +82,8 @@ struct EuropeanCoreTopology:
 
     def add_link(mut self, src: Int, dest: Int, bw: Float64, lat: Float64):
         # Each 'link' in the topology is bi-directional
-        self.links.append(Link(src, dest, bw, lat))
-        self.links.append(Link(dest, src, bw, lat))
+        self.links.append(Link(src, dest, bw, lat, 0.002, 0.005))
+        self.links.append(Link(dest, src, bw, lat, 0.002, 0.005))
 
     def display_status(mut self):
         print("European Core Topology Summary:")

@@ -166,6 +166,38 @@ struct WorkflowParser:
             
         return edges^
 
+    def load_policy_from_yaml(mut self, yaml_path: String) raises -> String:
+        """
+        Loads optional placement_policy from a YAML workflow file (defaults to LATENCY_FIRST).
+        """
+        var yaml = Python.import_module("yaml")
+        var builtins = Python.import_module("builtins")
+        var os = Python.import_module("os")
+
+        if not os.path.exists(yaml_path):
+            raise Error("[Parser Error] Workflow file not found: " + yaml_path)
+
+        var f = builtins.open(yaml_path, "r")
+        var data = yaml.safe_load(f)
+        f.close()
+
+        if data is None or not builtins.isinstance(data, builtins.dict):
+            raise Error("[Parser Error] Invalid YAML structure in file: " + yaml_path)
+
+        if "placement_policy" not in data or data["placement_policy"] is None:
+            return "LATENCY_FIRST"
+
+        var policy = String(data["placement_policy"])
+        if (
+            policy != "LATENCY_FIRST"
+            and policy != "ENERGY_AWARE"
+            and policy != "CARBON_AWARE"
+            and policy != "COST_AWARE"
+            and policy != "BALANCED_GREEN"
+        ):
+            raise Error("[Parser Error] Unsupported placement_policy: " + policy)
+        return policy
+
     def load_from_yaml(mut self, yaml_path: String) raises -> Tuple[List[WorkflowNode], List[Hyperedge]]:
         """
         Loads both nodes and hyperedges from a YAML workflow file.

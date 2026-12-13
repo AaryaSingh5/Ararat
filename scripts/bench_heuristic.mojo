@@ -73,23 +73,24 @@ def first_dest_for_node(node_id: Int, links: List[Link]) -> Int:
 
 
 def build_continuum_topology() -> Tuple[List[Node], List[Link]]:
-    """Builds a 12-node heterogeneous Compute Continuum (4 Edge, 4 Fog, 4 Cloud)."""
+    """Builds a 12-node heterogeneous Compute Continuum (4 Edge, 4 Fog, 4 Cloud)
+    with latency, bandwidth, PUE-scaled power, carbon intensity, and cost profiles."""
     var nodes = List[Node]()
     var links = List[Link]()
-    # Edge tier (IDs 0..3): low latency (3.0 ms), high aggregate connectivity (4x 10 Gbps), constrained CPU/RAM
+    # Edge tier (IDs 0..3): low latency (3.0 ms), 4x 10 Gbps, efficient ARM/SBC power & low local cost
     for i in range(4):
-        nodes.append(Node(i, "EDGE", 60.0, 512.0))
+        nodes.append(Node(i, "EDGE", 60.0, 512.0, 10.0, 35.0, 1.05, 85.0, 0.02))
         for k in range(4):
-            links.append(Link(i, (i + k + 1) % 8, 10000.0, 3.0))
-    # Fog tier (IDs 4..7): medium latency (15.0 ms), 2x 10 Gbps uplinks, moderate CPU/RAM
+            links.append(Link(i, (i + k + 1) % 8, 10000.0, 3.0, 0.0005, 0.001))
+    # Fog tier (IDs 4..7): medium latency (15.0 ms), 2x 10 Gbps uplinks, moderate micro-server TDP & cost
     for i in range(4, 8):
-        nodes.append(Node(i, "FOG", 90.0, 1024.0))
-        links.append(Link(i, (i + 1) % 4 + 4, 10000.0, 15.0))
-        links.append(Link(i, i + 4, 10000.0, 15.0))
-    # Cloud tier (IDs 8..11): high WAN latency (55.0 ms), 1x 1 Gbps link, large CPU/RAM
+        nodes.append(Node(i, "FOG", 90.0, 1024.0, 45.0, 150.0, 1.15, 210.0, 0.04))
+        links.append(Link(i, (i + 1) % 4 + 4, 10000.0, 15.0, 0.002, 0.005))
+        links.append(Link(i, i + 4, 10000.0, 15.0, 0.002, 0.005))
+    # Cloud tier (IDs 8..11): high WAN latency (55.0 ms), 1x 1 Gbps link, high TDP/PUE & WAN egress cost
     for i in range(8, 12):
-        nodes.append(Node(i, "CLOUD", 160.0, 1280.0))
-        links.append(Link(i, (i + 1) % 4 + 8, 1000.0, 55.0))
+        nodes.append(Node(i, "CLOUD", 160.0, 1280.0, 120.0, 360.0, 1.40, 329.0, 0.08))
+        links.append(Link(i, (i + 1) % 4 + 8, 1000.0, 55.0, 0.008, 0.020))
     return (nodes^, links^)
 
 
@@ -258,6 +259,276 @@ def run_weight_sensitivity() raises -> PythonObject:
     return grid
 
 
+def eval_continuum_strategy(strategy_name: String, total_services: Int) raises -> PythonObject:
+    """Runs a full continuum placement trace under a specified policy and aggregates
+    latency, PUE-scaled cluster power, carbon emissions, hourly cost, and consolidation."""
+    var fg = FineGrainedHeuristic()
+    var cg = CoarseGrainedHeuristic()
+    var bw_alloc = BandwidthAllocator()
+    var base = build_continuum_topology()
+    var nodes = base[0].copy()
+    var links = base[1].copy()
+
+    var lat_sum: Float64 = 0.0
+    var net_power_w: Float64 = 0.0
+    var net_carbon_g_hr: Float64 = 0.0
+    var svc_cost_hr: Float64 = 0.0
+    var c_edge: Int = 0
+    var c_fog: Int = 0
+    var c_cloud: Int = 0
+
+    for step in range(1, total_services + 1):
+        var svc = Service(step, "STREAM", 20.0, 160.0, 50.0)
+        var p: Int
+        if strategy_name == "CoarseGrained":
+            p = cg.allocate_service(nodes, svc)
+        else:
+            p = fg.allocate_service_by_policy(nodes, links, svc, strategy_name)
+        _ = reserve_resources(nodes, p, svc)
+        var dst = first_dest_for_node(p, links)
+        if dst >= 0:
+            _ = bw_alloc.allocate_bandwidth(links, p, dst, svc.bandwidth_required)
+
+        lat_sum += avg_out_latency(p, links)
+        # Transport energy and hourly cost from host outgoing links
+        var out_cnt: Int = 0
+        var sum_e: Float64 = 0.0
+        var sum_bw_c: Float64 = 0.0
+        for li in range(len(links)):
+            if links[li].source_id == p:
+                out_cnt += 1
+                sum_e += links[li].energy_per_mbps_w
+                sum_bw_c += links[li].unit_bw_cost
+        var avg_e = (sum_e / Float64(out_cnt)) if out_cnt > 0 else 0.0
+        var avg_bw_c = (sum_bw_c / Float64(out_cnt)) if out_cnt > 0 else 0.0
+        var step_net_w = svc.bandwidth_required * avg_e
+        net_power_w += step_net_w
+
+        for idx in range(len(nodes)):
+            if nodes[idx].id == p:
+                var t = nodes[idx].node_type
+                if t == "EDGE":
+                    c_edge += 1
+                elif t == "FOG":
+                    c_fog += 1
+                elif t == "CLOUD":
+                    c_cloud += 1
+                net_carbon_g_hr += (step_net_w / 1000.0) * nodes[idx].carbon_intensity
+                svc_cost_hr += (svc.cpu_required * nodes[idx].unit_cpu_cost) + (svc.bandwidth_required * avg_bw_c)
+                break
+
+    var compute_power_w: Float64 = 0.0
+    var compute_carbon_g_hr: Float64 = 0.0
+    var active_hosts: Int = 0
+    for idx in range(len(nodes)):
+        if nodes[idx].is_active():
+            active_hosts += 1
+            compute_power_w += nodes[idx].current_power_w()
+            compute_carbon_g_hr += nodes[idx].carbon_rate_g_per_hr()
+
+    var total_power_w = compute_power_w + net_power_w
+    var total_carbon_g_hr = compute_carbon_g_hr + net_carbon_g_hr
+
+    var res = Python.dict()
+    res["policy"] = strategy_name
+    res["total_services"] = total_services
+    res["mean_lat_ms"] = lat_sum / Float64(total_services)
+    res["compute_power_w"] = compute_power_w
+    res["net_power_w"] = net_power_w
+    res["total_power_w"] = total_power_w
+    res["total_carbon_g_hr"] = total_carbon_g_hr
+    res["total_cost_hr"] = svc_cost_hr
+    res["active_hosts"] = active_hosts
+    res["idle_hosts_saved"] = len(nodes) - active_hosts
+    res["edge_count"] = c_edge
+    res["fog_count"] = c_fog
+    res["cloud_count"] = c_cloud
+    return res
+
+
+def run_continuum_policy_comparison() raises -> PythonObject:
+    var policies = List[String]()
+    policies.append("CoarseGrained")
+    policies.append("LATENCY_FIRST")
+    policies.append("ENERGY_AWARE")
+    policies.append("CARBON_AWARE")
+    policies.append("COST_AWARE")
+    policies.append("BALANCED_GREEN")
+
+    var out = Python.dict()
+    var res16 = Python.list()
+    var res28 = Python.list()
+    for i in range(len(policies)):
+        res16.append(eval_continuum_strategy(policies[i], 16))
+        res28.append(eval_continuum_strategy(policies[i], 28))
+    out["services_16"] = res16
+    out["services_28"] = res28
+    return out
+
+
+def run_european_carbon_comparison() raises -> PythonObject:
+    """Places 20 scientific services across the 12-city EuropeanCoreTopology under each policy
+    to evaluate host consolidation and EEA regional grid carbon reductions."""
+    var fg = FineGrainedHeuristic()
+    var bw_alloc = BandwidthAllocator()
+
+    var policies = List[String]()
+    policies.append("LATENCY_FIRST")
+    policies.append("ENERGY_AWARE")
+    policies.append("CARBON_AWARE")
+    policies.append("COST_AWARE")
+    policies.append("BALANCED_GREEN")
+
+    var total_services: Int = 20
+    var results = Python.list()
+    for pi in range(len(policies)):
+        var pol = policies[pi]
+        var topo = EuropeanCoreTopology()
+        var nodes = topo.nodes.copy()
+        var links = topo.links.copy()
+
+        var net_power_w: Float64 = 0.0
+        var net_carbon_g_hr: Float64 = 0.0
+        var weighted_carbon_sum: Float64 = 0.0
+        var deg_sum: Int = 0
+        var city_counts = Python.dict()
+
+        for step in range(1, total_services + 1):
+            var svc = Service(step, "SCI_TASK", 25.0, 200.0, 100.0)
+            var p = fg.allocate_service_by_policy(nodes, links, svc, pol)
+            _ = reserve_resources(nodes, p, svc)
+            var dst = first_dest_for_node(p, links)
+            if dst >= 0:
+                _ = bw_alloc.allocate_bandwidth(links, p, dst, svc.bandwidth_required)
+
+            var out_cnt: Int = 0
+            var sum_e: Float64 = 0.0
+            for li in range(len(links)):
+                if links[li].source_id == p:
+                    out_cnt += 1
+                    sum_e += links[li].energy_per_mbps_w
+            deg_sum += out_cnt
+            var avg_e = (sum_e / Float64(out_cnt)) if out_cnt > 0 else 0.0
+            var step_net_w = svc.bandwidth_required * avg_e
+            net_power_w += step_net_w
+
+            for idx in range(len(nodes)):
+                if nodes[idx].id == p:
+                    var cname = nodes[idx].node_type
+                    weighted_carbon_sum += nodes[idx].carbon_intensity
+                    net_carbon_g_hr += (step_net_w / 1000.0) * nodes[idx].carbon_intensity
+                    if cname in city_counts:
+                        city_counts[cname] = city_counts[cname] + 1
+                    else:
+                        city_counts[cname] = 1
+                    break
+
+        var compute_power_w: Float64 = 0.0
+        var compute_carbon_g_hr: Float64 = 0.0
+        var active_cities: Int = 0
+        for idx in range(len(nodes)):
+            if nodes[idx].is_active():
+                active_cities += 1
+                compute_power_w += nodes[idx].current_power_w()
+                compute_carbon_g_hr += nodes[idx].carbon_rate_g_per_hr()
+
+        var entry = Python.dict()
+        entry["policy"] = pol
+        entry["total_services"] = total_services
+        entry["total_power_w"] = compute_power_w + net_power_w
+        entry["total_carbon_g_hr"] = compute_carbon_g_hr + net_carbon_g_hr
+        entry["mean_grid_carbon_g_kwh"] = weighted_carbon_sum / Float64(total_services)
+        entry["active_cities"] = active_cities
+        entry["avg_city_degree"] = Float64(deg_sum) / Float64(total_services)
+        entry["city_counts"] = city_counts
+        results.append(entry)
+    return results
+
+
+def run_pareto_sweep() raises -> PythonObject:
+    """Sweeps energy (eta_w) and cost (kappa_w) penalty weights on the 16-service
+    3-tier continuum workload to trace the power/cost/latency Pareto frontier."""
+    var fg = FineGrainedHeuristic()
+    var bw_alloc = BandwidthAllocator()
+
+    var etas = List[Float64]()
+    etas.append(0.0)
+    etas.append(0.25)
+    etas.append(0.5)
+    etas.append(1.0)
+    etas.append(2.0)
+    etas.append(4.0)
+    etas.append(8.0)
+
+    var kappas = List[Float64]()
+    kappas.append(0.0)
+    kappas.append(25.0)
+    kappas.append(75.0)
+    kappas.append(150.0)
+    kappas.append(300.0)
+
+    var grid = Python.list()
+    var total_services: Int = 16
+    for ei in range(len(etas)):
+        for ki in range(len(kappas)):
+            var ew = etas[ei]
+            var kw = kappas[ki]
+            var base = build_continuum_topology()
+            var nodes = base[0].copy()
+            var links = base[1].copy()
+
+            var lat_sum: Float64 = 0.0
+            var net_power_w: Float64 = 0.0
+            var net_carbon_g_hr: Float64 = 0.0
+            var svc_cost_hr: Float64 = 0.0
+            for step in range(1, total_services + 1):
+                var svc = Service(step, "STREAM", 20.0, 160.0, 50.0)
+                var p = fg.allocate_service(nodes, links, svc, 0.5, 0.01, ew, 0.0, kw)
+                _ = reserve_resources(nodes, p, svc)
+                var dst = first_dest_for_node(p, links)
+                if dst >= 0:
+                    _ = bw_alloc.allocate_bandwidth(links, p, dst, svc.bandwidth_required)
+                lat_sum += avg_out_latency(p, links)
+
+                var out_cnt: Int = 0
+                var sum_e: Float64 = 0.0
+                var sum_bw_c: Float64 = 0.0
+                for li in range(len(links)):
+                    if links[li].source_id == p:
+                        out_cnt += 1
+                        sum_e += links[li].energy_per_mbps_w
+                        sum_bw_c += links[li].unit_bw_cost
+                var avg_e = (sum_e / Float64(out_cnt)) if out_cnt > 0 else 0.0
+                var avg_bw_c = (sum_bw_c / Float64(out_cnt)) if out_cnt > 0 else 0.0
+                var step_net_w = svc.bandwidth_required * avg_e
+                net_power_w += step_net_w
+                for idx in range(len(nodes)):
+                    if nodes[idx].id == p:
+                        net_carbon_g_hr += (step_net_w / 1000.0) * nodes[idx].carbon_intensity
+                        svc_cost_hr += (svc.cpu_required * nodes[idx].unit_cpu_cost) + (svc.bandwidth_required * avg_bw_c)
+                        break
+
+            var compute_power_w: Float64 = 0.0
+            var compute_carbon_g_hr: Float64 = 0.0
+            var active_hosts: Int = 0
+            for idx in range(len(nodes)):
+                if nodes[idx].is_active():
+                    active_hosts += 1
+                    compute_power_w += nodes[idx].current_power_w()
+                    compute_carbon_g_hr += nodes[idx].carbon_rate_g_per_hr()
+
+            var cell = Python.dict()
+            cell["eta_w"] = ew
+            cell["kappa_w"] = kw
+            cell["mean_lat_ms"] = lat_sum / Float64(total_services)
+            cell["total_power_w"] = compute_power_w + net_power_w
+            cell["total_carbon_g_hr"] = compute_carbon_g_hr + net_carbon_g_hr
+            cell["total_cost_hr"] = svc_cost_hr
+            cell["active_hosts"] = active_hosts
+            grid.append(cell)
+    return grid
+
+
 def main() raises:
     var json = Python.import_module("json")
     var fg = FineGrainedHeuristic()
@@ -326,6 +597,9 @@ def main() raises:
 
     var continuum_spillover = run_continuum_spillover()
     var weight_sensitivity = run_weight_sensitivity()
+    var policy_comparison = run_continuum_policy_comparison()
+    var european_carbon = run_european_carbon_comparison()
+    var pareto_sweep = run_pareto_sweep()
 
     var out = Python.dict()
     out["eu12_mean_ms"] = fg_12_ms
@@ -343,4 +617,7 @@ def main() raises:
     out["scaling_sweep"] = sweep
     out["continuum_spillover"] = continuum_spillover
     out["weight_sensitivity"] = weight_sensitivity
+    out["policy_comparison"] = policy_comparison
+    out["european_carbon"] = european_carbon
+    out["pareto_sweep"] = pareto_sweep
     print(json.dumps(out))

@@ -15,6 +15,94 @@ import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 
+VALID_POLICIES = (
+    "LATENCY_FIRST",
+    "ENERGY_AWARE",
+    "CARBON_AWARE",
+    "COST_AWARE",
+    "BALANCED_GREEN",
+)
+
+
+def validate_policy_payload(payload):
+    """
+    Validates a Northbound POST /policy JSON payload.
+    Returns (True, None) on success or (False, error_message) on failure.
+    """
+    if not isinstance(payload, dict) or "policy" not in payload:
+        return False, "Payload must be a JSON object containing a 'policy' string."
+    policy = payload["policy"]
+    if not isinstance(policy, str) or policy not in VALID_POLICIES:
+        return False, f"Unsupported policy '{policy}'. Expected one of {VALID_POLICIES}."
+    for w_key in ("lambda_w", "mu_w", "eta_w", "carbon_w", "kappa_w"):
+        if w_key in payload:
+            val = payload[w_key]
+            if isinstance(val, bool) or not isinstance(val, (int, float)) or val < 0:
+                return False, f"Weight '{w_key}' must be a non-negative number."
+    return True, None
+
+
+def get_policy_neo4j(driver):
+    """
+    Retrieves the active placement policy from Neo4j, defaulting to LATENCY_FIRST.
+    """
+    t0 = time.perf_counter_ns()
+    with driver.session() as session:
+        rec = session.run(
+            "MATCH (p:ControlPolicy {id: 'active'}) "
+            "RETURN p.policy AS policy, p.lambda_w AS lambda_w, p.mu_w AS mu_w, "
+            "p.eta_w AS eta_w, p.carbon_w AS carbon_w, p.kappa_w AS kappa_w"
+        ).single()
+    latency_ms = round((time.perf_counter_ns() - t0) / 1e6, 3)
+    if rec is None:
+        return {
+            "policy": "LATENCY_FIRST",
+            "lambda_w": 0.5,
+            "mu_w": 0.01,
+            "eta_w": 0.0,
+            "carbon_w": 0.0,
+            "kappa_w": 0.0,
+            "latency_ms": latency_ms,
+        }
+    out = dict(rec)
+    out["latency_ms"] = latency_ms
+    return out
+
+
+def set_policy_neo4j(driver, policy, weights=None):
+    """
+    Persists the active placement policy in Neo4j in a single atomic transaction.
+    """
+    w = weights or {}
+    defaults = {
+        "LATENCY_FIRST": (0.5, 0.01, 0.0, 0.0, 0.0),
+        "ENERGY_AWARE": (0.5, 0.01, 2.0, 0.0, 0.0),
+        "CARBON_AWARE": (0.5, 0.01, 0.0, 10.0, 0.0),
+        "COST_AWARE": (0.5, 0.01, 0.0, 0.0, 150.0),
+        "BALANCED_GREEN": (0.5, 0.01, 1.5, 5.0, 80.0),
+    }[policy]
+    params = {
+        "policy": policy,
+        "lambda_w": float(w.get("lambda_w", defaults[0])),
+        "mu_w": float(w.get("mu_w", defaults[1])),
+        "eta_w": float(w.get("eta_w", defaults[2])),
+        "carbon_w": float(w.get("carbon_w", defaults[3])),
+        "kappa_w": float(w.get("kappa_w", defaults[4])),
+    }
+    t0 = time.perf_counter_ns()
+    with driver.session() as session:
+        session.run(
+            "MERGE (p:ControlPolicy {id: 'active'}) "
+            "SET p.policy = $policy, p.lambda_w = $lambda_w, p.mu_w = $mu_w, "
+            "p.eta_w = $eta_w, p.carbon_w = $carbon_w, p.kappa_w = $kappa_w",
+            **params,
+        ).consume()
+    latency_ms = round((time.perf_counter_ns() - t0) / 1e6, 3)
+    params["latency_ms"] = latency_ms
+    params["status"] = "updated"
+    return params
+
+
 def validate_hotswap_payload(payload):
     """
     Validates a Northbound POST /hotswap JSON payload.
@@ -94,6 +182,8 @@ def make_handler(driver):
         def do_GET(self):
             if self.path == "/health":
                 self._send_json(200, {"status": "ok"})
+            elif self.path == "/policy":
+                self._send_json(200, get_policy_neo4j(driver))
             elif self.path == "/topology":
                 with driver.session() as session:
                     nodes = [dict(r) for r in session.run(
@@ -109,7 +199,7 @@ def make_handler(driver):
                 self._send_json(404, {"error": "Not found"})
 
         def do_POST(self):
-            if self.path != "/hotswap":
+            if self.path not in ("/hotswap", "/policy"):
                 self._send_json(404, {"error": "Not found"})
                 return
             length = int(self.headers.get("Content-Length", "0"))
@@ -118,6 +208,14 @@ def make_handler(driver):
                 payload = json.loads(raw.decode("utf-8"))
             except Exception as exc:
                 self._send_json(400, {"error": f"Invalid JSON: {exc}"})
+                return
+            if self.path == "/policy":
+                ok, err = validate_policy_payload(payload)
+                if not ok:
+                    self._send_json(400, {"error": err})
+                    return
+                res = set_policy_neo4j(driver, payload["policy"], payload)
+                self._send_json(200, res)
                 return
             ok, err = validate_hotswap_payload(payload)
             if not ok:
