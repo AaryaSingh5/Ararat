@@ -1,0 +1,1030 @@
+{
+  "mojo_continuum": {
+    "eu12_mean_ms": 0.00083998,
+    "eu12_selected_id": 1,
+    "eu12_selected_city": "Paris",
+    "eu12_paris_score": 597.4,
+    "eu12_london_score": 397.4,
+    "eu12_seq_service_a_node": 1,
+    "eu12_seq_service_b_node": 3,
+    "eu12_paris_remaining_cpu": 85.0,
+    "het_fg_selected_id": 1,
+    "het_cg_selected_id": 0,
+    "syn50_mean_ms": 0.010032615,
+    "syn100_mean_ms": 0.044515315,
+    "scaling_sweep": [
+      {
+        "nodes": 12,
+        "links": 30,
+        "fg_mean_ms": 0.00057681,
+        "cg_mean_ms": 2.596e-05
+      },
+      {
+        "nodes": 25,
+        "links": 64,
+        "fg_mean_ms": 0.00254198,
+        "cg_mean_ms": 4.879e-05
+      },
+      {
+        "nodes": 50,
+        "links": 126,
+        "fg_mean_ms": 0.009645975,
+        "cg_mean_ms": 0.000120795
+      },
+      {
+        "nodes": 100,
+        "links": 250,
+        "fg_mean_ms": 0.04894568,
+        "cg_mean_ms": 0.00018233
+      },
+      {
+        "nodes": 250,
+        "links": 626,
+        "fg_mean_ms": 0.258970625,
+        "cg_mean_ms": 0.00041988
+      },
+      {
+        "nodes": 500,
+        "links": 1250,
+        "fg_mean_ms": 1.17197989,
+        "cg_mean_ms": 0.00104263
+      }
+    ],
+    "continuum_spillover": {
+      "total_services": 32,
+      "fg_tier_counts": {
+        "EDGE": 12,
+        "FOG": 16,
+        "CLOUD": 4
+      },
+      "cg_tier_counts": {
+        "EDGE": 4,
+        "FOG": 8,
+        "CLOUD": 20
+      },
+      "fg_final_mean_lat_ms": 15.5,
+      "cg_final_mean_lat_ms": 38.5,
+      "cloud_only_mean_lat_ms": 55.0,
+      "steps": [
+        {
+          "service_idx": 1,
+          "fg_node_id": 0,
+          "fg_tier": "EDGE",
+          "fg_lat_ms": 3.0,
+          "fg_cum_mean_ms": 3.0,
+          "cg_node_id": 8,
+          "cg_tier": "CLOUD",
+          "cg_lat_ms": 55.0,
+          "cg_cum_mean_ms": 55.0,
+          "cloud_only_cum_mean_ms": 55.0
+        },
+        {
+          "service_idx": 2,
+          "fg_node_id": 1,
+          "fg_tier": "EDGE",
+          "fg_lat_ms": 3.0,
+          "fg_cum_mean_ms": 3.0,
+          "cg_node_id": 9,
+          "cg_tier": "CLOUD",
+          "cg_lat_ms": 55.0,
+          "cg_cum_mean_ms": 55.0,
+          "cloud_only_cum_mean_ms": 55.0
+        },
+        {
+          "service_idx": 3,
+          "fg_node_id": 2,
+          "fg_tier": "EDGE",
+          "fg_lat_ms": 3.0,
+          "fg_cum_mean_ms": 3.0,
+          "cg_node_id": 10,
+          "cg_tier": "CLOUD",
+          "cg_lat_ms": 55.0,
+          "cg_cum_mean_ms": 55.0,
+          "cloud_only_cum_mean_ms": 55.0
+        },
+        {
+          "service_idx": 4,
+          "fg_node_id": 3,
+          "fg_tier": "EDGE",
+          "fg_lat_ms": 3.0,
+          "fg_cum_mean_ms": 3.0,
+          "cg_node_id": 11,
+          "cg_tier": "CLOUD",
+          "cg_lat_ms": 55.0,
+          "cg_cum_mean_ms": 55.0,
+          "cloud_only_cum_mean_ms": 55.0
+        },
+        {
+          "service_idx": 5,
+          "fg_node_id": 0,
+          "fg_tier": "EDGE",
+          "fg_lat_ms": 3.0,
+          "fg_cum_mean_ms": 3.0,
+          "cg_node_id": 8,
+          "cg_tier": "CLOUD",
+          "cg_lat_ms": 55.0,
+          "cg_cum_mean_ms": 55.0,
+          "cloud_only_cum_mean_ms": 55.0
+        },
+        {
+          "service_idx": 6,
+          "fg_node_id": 1,
+          "fg_tier": "EDGE",
+          "fg_lat_ms": 3.0,
+          "fg_cum_mean_ms": 3.0,
+          "cg_node_id": 9,
+          "cg_tier": "CLOUD",
+          "cg_lat_ms": 55.0,
+          "cg_cum_mean_ms": 55.0,
+          "cloud_only_cum_mean_ms": 55.0
+        },
+        {
+          "service_idx": 7,
+          "fg_node_id": 2,
+          "fg_tier": "EDGE",
+          "fg_lat_ms": 3.0,
+          "fg_cum_mean_ms": 3.0,
+          "cg_node_id": 10,
+          "cg_tier": "CLOUD",
+          "cg_lat_ms": 55.0,
+          "cg_cum_mean_ms": 55.0,
+          "cloud_only_cum_mean_ms": 55.0
+        },
+        {
+          "service_idx": 8,
+          "fg_node_id": 3,
+          "fg_tier": "EDGE",
+          "fg_lat_ms": 3.0,
+          "fg_cum_mean_ms": 3.0,
+          "cg_node_id": 11,
+          "cg_tier": "CLOUD",
+          "cg_lat_ms": 55.0,
+          "cg_cum_mean_ms": 55.0,
+          "cloud_only_cum_mean_ms": 55.0
+        },
+        {
+          "service_idx": 9,
+          "fg_node_id": 0,
+          "fg_tier": "EDGE",
+          "fg_lat_ms": 3.0,
+          "fg_cum_mean_ms": 3.0,
+          "cg_node_id": 8,
+          "cg_tier": "CLOUD",
+          "cg_lat_ms": 55.0,
+          "cg_cum_mean_ms": 55.0,
+          "cloud_only_cum_mean_ms": 55.0
+        },
+        {
+          "service_idx": 10,
+          "fg_node_id": 1,
+          "fg_tier": "EDGE",
+          "fg_lat_ms": 3.0,
+          "fg_cum_mean_ms": 3.0,
+          "cg_node_id": 9,
+          "cg_tier": "CLOUD",
+          "cg_lat_ms": 55.0,
+          "cg_cum_mean_ms": 55.0,
+          "cloud_only_cum_mean_ms": 55.0
+        },
+        {
+          "service_idx": 11,
+          "fg_node_id": 2,
+          "fg_tier": "EDGE",
+          "fg_lat_ms": 3.0,
+          "fg_cum_mean_ms": 3.0,
+          "cg_node_id": 10,
+          "cg_tier": "CLOUD",
+          "cg_lat_ms": 55.0,
+          "cg_cum_mean_ms": 55.0,
+          "cloud_only_cum_mean_ms": 55.0
+        },
+        {
+          "service_idx": 12,
+          "fg_node_id": 3,
+          "fg_tier": "EDGE",
+          "fg_lat_ms": 3.0,
+          "fg_cum_mean_ms": 3.0,
+          "cg_node_id": 11,
+          "cg_tier": "CLOUD",
+          "cg_lat_ms": 55.0,
+          "cg_cum_mean_ms": 55.0,
+          "cloud_only_cum_mean_ms": 55.0
+        },
+        {
+          "service_idx": 13,
+          "fg_node_id": 4,
+          "fg_tier": "FOG",
+          "fg_lat_ms": 15.0,
+          "fg_cum_mean_ms": 3.923076923076923,
+          "cg_node_id": 8,
+          "cg_tier": "CLOUD",
+          "cg_lat_ms": 55.0,
+          "cg_cum_mean_ms": 55.0,
+          "cloud_only_cum_mean_ms": 55.0
+        },
+        {
+          "service_idx": 14,
+          "fg_node_id": 5,
+          "fg_tier": "FOG",
+          "fg_lat_ms": 15.0,
+          "fg_cum_mean_ms": 4.714285714285714,
+          "cg_node_id": 9,
+          "cg_tier": "CLOUD",
+          "cg_lat_ms": 55.0,
+          "cg_cum_mean_ms": 55.0,
+          "cloud_only_cum_mean_ms": 55.0
+        },
+        {
+          "service_idx": 15,
+          "fg_node_id": 6,
+          "fg_tier": "FOG",
+          "fg_lat_ms": 15.0,
+          "fg_cum_mean_ms": 5.4,
+          "cg_node_id": 10,
+          "cg_tier": "CLOUD",
+          "cg_lat_ms": 55.0,
+          "cg_cum_mean_ms": 55.0,
+          "cloud_only_cum_mean_ms": 55.0
+        },
+        {
+          "service_idx": 16,
+          "fg_node_id": 7,
+          "fg_tier": "FOG",
+          "fg_lat_ms": 15.0,
+          "fg_cum_mean_ms": 6.0,
+          "cg_node_id": 11,
+          "cg_tier": "CLOUD",
+          "cg_lat_ms": 55.0,
+          "cg_cum_mean_ms": 55.0,
+          "cloud_only_cum_mean_ms": 55.0
+        },
+        {
+          "service_idx": 17,
+          "fg_node_id": 4,
+          "fg_tier": "FOG",
+          "fg_lat_ms": 15.0,
+          "fg_cum_mean_ms": 6.529411764705882,
+          "cg_node_id": 4,
+          "cg_tier": "FOG",
+          "cg_lat_ms": 15.0,
+          "cg_cum_mean_ms": 52.64705882352941,
+          "cloud_only_cum_mean_ms": 55.0
+        },
+        {
+          "service_idx": 18,
+          "fg_node_id": 5,
+          "fg_tier": "FOG",
+          "fg_lat_ms": 15.0,
+          "fg_cum_mean_ms": 7.0,
+          "cg_node_id": 5,
+          "cg_tier": "FOG",
+          "cg_lat_ms": 15.0,
+          "cg_cum_mean_ms": 50.55555555555556,
+          "cloud_only_cum_mean_ms": 55.0
+        },
+        {
+          "service_idx": 19,
+          "fg_node_id": 6,
+          "fg_tier": "FOG",
+          "fg_lat_ms": 15.0,
+          "fg_cum_mean_ms": 7.421052631578948,
+          "cg_node_id": 6,
+          "cg_tier": "FOG",
+          "cg_lat_ms": 15.0,
+          "cg_cum_mean_ms": 48.68421052631579,
+          "cloud_only_cum_mean_ms": 55.0
+        },
+        {
+          "service_idx": 20,
+          "fg_node_id": 7,
+          "fg_tier": "FOG",
+          "fg_lat_ms": 15.0,
+          "fg_cum_mean_ms": 7.8,
+          "cg_node_id": 7,
+          "cg_tier": "FOG",
+          "cg_lat_ms": 15.0,
+          "cg_cum_mean_ms": 47.0,
+          "cloud_only_cum_mean_ms": 55.0
+        },
+        {
+          "service_idx": 21,
+          "fg_node_id": 4,
+          "fg_tier": "FOG",
+          "fg_lat_ms": 15.0,
+          "fg_cum_mean_ms": 8.142857142857142,
+          "cg_node_id": 8,
+          "cg_tier": "CLOUD",
+          "cg_lat_ms": 55.0,
+          "cg_cum_mean_ms": 47.38095238095238,
+          "cloud_only_cum_mean_ms": 55.0
+        },
+        {
+          "service_idx": 22,
+          "fg_node_id": 5,
+          "fg_tier": "FOG",
+          "fg_lat_ms": 15.0,
+          "fg_cum_mean_ms": 8.454545454545455,
+          "cg_node_id": 9,
+          "cg_tier": "CLOUD",
+          "cg_lat_ms": 55.0,
+          "cg_cum_mean_ms": 47.72727272727273,
+          "cloud_only_cum_mean_ms": 55.0
+        },
+        {
+          "service_idx": 23,
+          "fg_node_id": 6,
+          "fg_tier": "FOG",
+          "fg_lat_ms": 15.0,
+          "fg_cum_mean_ms": 8.73913043478261,
+          "cg_node_id": 10,
+          "cg_tier": "CLOUD",
+          "cg_lat_ms": 55.0,
+          "cg_cum_mean_ms": 48.04347826086956,
+          "cloud_only_cum_mean_ms": 55.0
+        },
+        {
+          "service_idx": 24,
+          "fg_node_id": 7,
+          "fg_tier": "FOG",
+          "fg_lat_ms": 15.0,
+          "fg_cum_mean_ms": 9.0,
+          "cg_node_id": 11,
+          "cg_tier": "CLOUD",
+          "cg_lat_ms": 55.0,
+          "cg_cum_mean_ms": 48.333333333333336,
+          "cloud_only_cum_mean_ms": 55.0
+        },
+        {
+          "service_idx": 25,
+          "fg_node_id": 4,
+          "fg_tier": "FOG",
+          "fg_lat_ms": 15.0,
+          "fg_cum_mean_ms": 9.24,
+          "cg_node_id": 4,
+          "cg_tier": "FOG",
+          "cg_lat_ms": 15.0,
+          "cg_cum_mean_ms": 47.0,
+          "cloud_only_cum_mean_ms": 55.0
+        },
+        {
+          "service_idx": 26,
+          "fg_node_id": 5,
+          "fg_tier": "FOG",
+          "fg_lat_ms": 15.0,
+          "fg_cum_mean_ms": 9.461538461538462,
+          "cg_node_id": 5,
+          "cg_tier": "FOG",
+          "cg_lat_ms": 15.0,
+          "cg_cum_mean_ms": 45.76923076923077,
+          "cloud_only_cum_mean_ms": 55.0
+        },
+        {
+          "service_idx": 27,
+          "fg_node_id": 6,
+          "fg_tier": "FOG",
+          "fg_lat_ms": 15.0,
+          "fg_cum_mean_ms": 9.666666666666666,
+          "cg_node_id": 6,
+          "cg_tier": "FOG",
+          "cg_lat_ms": 15.0,
+          "cg_cum_mean_ms": 44.629629629629626,
+          "cloud_only_cum_mean_ms": 55.0
+        },
+        {
+          "service_idx": 28,
+          "fg_node_id": 7,
+          "fg_tier": "FOG",
+          "fg_lat_ms": 15.0,
+          "fg_cum_mean_ms": 9.857142857142858,
+          "cg_node_id": 7,
+          "cg_tier": "FOG",
+          "cg_lat_ms": 15.0,
+          "cg_cum_mean_ms": 43.57142857142857,
+          "cloud_only_cum_mean_ms": 55.0
+        },
+        {
+          "service_idx": 29,
+          "fg_node_id": 8,
+          "fg_tier": "CLOUD",
+          "fg_lat_ms": 55.0,
+          "fg_cum_mean_ms": 11.413793103448276,
+          "cg_node_id": 0,
+          "cg_tier": "EDGE",
+          "cg_lat_ms": 3.0,
+          "cg_cum_mean_ms": 42.172413793103445,
+          "cloud_only_cum_mean_ms": 55.0
+        },
+        {
+          "service_idx": 30,
+          "fg_node_id": 9,
+          "fg_tier": "CLOUD",
+          "fg_lat_ms": 55.0,
+          "fg_cum_mean_ms": 12.866666666666667,
+          "cg_node_id": 1,
+          "cg_tier": "EDGE",
+          "cg_lat_ms": 3.0,
+          "cg_cum_mean_ms": 40.86666666666667,
+          "cloud_only_cum_mean_ms": 55.0
+        },
+        {
+          "service_idx": 31,
+          "fg_node_id": 10,
+          "fg_tier": "CLOUD",
+          "fg_lat_ms": 55.0,
+          "fg_cum_mean_ms": 14.225806451612904,
+          "cg_node_id": 2,
+          "cg_tier": "EDGE",
+          "cg_lat_ms": 3.0,
+          "cg_cum_mean_ms": 39.645161290322584,
+          "cloud_only_cum_mean_ms": 55.0
+        },
+        {
+          "service_idx": 32,
+          "fg_node_id": 11,
+          "fg_tier": "CLOUD",
+          "fg_lat_ms": 55.0,
+          "fg_cum_mean_ms": 15.5,
+          "cg_node_id": 3,
+          "cg_tier": "EDGE",
+          "cg_lat_ms": 3.0,
+          "cg_cum_mean_ms": 38.5,
+          "cloud_only_cum_mean_ms": 55.0
+        }
+      ]
+    },
+    "neo4j_mapping_write": {
+      "n": 50,
+      "mean_ms": 7.9113,
+      "std_ms": 1.9475,
+      "ci95_ms": 0.5398,
+      "median_ms": 7.5805,
+      "p95_ms": 11.4303,
+      "p99_ms": 15.1398,
+      "min_ms": 5.3471,
+      "max_ms": 15.1398
+    }
+  },
+  "dhg_scaling": [
+    {
+      "nodes": 10,
+      "hyperedges": 10,
+      "cycle_nodes": 3,
+      "neo4j_dicycle": {
+        "n": 30,
+        "mean_ms": 5.7977,
+        "std_ms": 1.0035,
+        "ci95_ms": 0.3591,
+        "median_ms": 5.7403,
+        "p95_ms": 7.7348,
+        "p99_ms": 8.5182,
+        "min_ms": 3.9189,
+        "max_ms": 8.5182
+      },
+      "postgres_dicycle": {
+        "n": 30,
+        "mean_ms": 0.887,
+        "std_ms": 0.2313,
+        "ci95_ms": 0.0828,
+        "median_ms": 0.8473,
+        "p95_ms": 1.3908,
+        "p99_ms": 1.4614,
+        "min_ms": 0.5946,
+        "max_ms": 1.4614
+      },
+      "neo4j_prune": {
+        "n": 30,
+        "mean_ms": 16.7573,
+        "std_ms": 7.8367,
+        "ci95_ms": 2.8043,
+        "median_ms": 14.841,
+        "p95_ms": 26.5039,
+        "p99_ms": 53.2584,
+        "min_ms": 9.9788,
+        "max_ms": 53.2584
+      },
+      "postgres_prune": {
+        "n": 30,
+        "mean_ms": 6.1856,
+        "std_ms": 0.5573,
+        "ci95_ms": 0.1994,
+        "median_ms": 6.2745,
+        "p95_ms": 6.9425,
+        "p99_ms": 7.1205,
+        "min_ms": 3.8182,
+        "max_ms": 7.1205
+      },
+      "neo4j_hotswap": {
+        "n": 30,
+        "mean_ms": 12.6603,
+        "std_ms": 3.8851,
+        "ci95_ms": 1.3903,
+        "median_ms": 11.663,
+        "p95_ms": 20.8459,
+        "p99_ms": 29.1134,
+        "min_ms": 9.5096,
+        "max_ms": 29.1134
+      }
+    },
+    {
+      "nodes": 25,
+      "hyperedges": 26,
+      "cycle_nodes": 8,
+      "neo4j_dicycle": {
+        "n": 30,
+        "mean_ms": 6.4377,
+        "std_ms": 1.7695,
+        "ci95_ms": 0.6332,
+        "median_ms": 6.1908,
+        "p95_ms": 9.8514,
+        "p99_ms": 11.7736,
+        "min_ms": 3.8287,
+        "max_ms": 11.7736
+      },
+      "postgres_dicycle": {
+        "n": 30,
+        "mean_ms": 1.017,
+        "std_ms": 0.1569,
+        "ci95_ms": 0.0561,
+        "median_ms": 1.0453,
+        "p95_ms": 1.2407,
+        "p99_ms": 1.3314,
+        "min_ms": 0.7544,
+        "max_ms": 1.3314
+      },
+      "neo4j_prune": {
+        "n": 30,
+        "mean_ms": 13.25,
+        "std_ms": 2.8598,
+        "ci95_ms": 1.0234,
+        "median_ms": 12.2567,
+        "p95_ms": 19.3507,
+        "p99_ms": 19.8766,
+        "min_ms": 8.8841,
+        "max_ms": 19.8766
+      },
+      "postgres_prune": {
+        "n": 30,
+        "mean_ms": 4.6658,
+        "std_ms": 1.7181,
+        "ci95_ms": 0.6148,
+        "median_ms": 4.0128,
+        "p95_ms": 8.5368,
+        "p99_ms": 9.1299,
+        "min_ms": 2.9564,
+        "max_ms": 9.1299
+      },
+      "neo4j_hotswap": {
+        "n": 30,
+        "mean_ms": 9.5083,
+        "std_ms": 1.5483,
+        "ci95_ms": 0.554,
+        "median_ms": 8.9348,
+        "p95_ms": 12.5622,
+        "p99_ms": 13.3486,
+        "min_ms": 7.7355,
+        "max_ms": 13.3486
+      }
+    },
+    {
+      "nodes": 50,
+      "hyperedges": 53,
+      "cycle_nodes": 16,
+      "neo4j_dicycle": {
+        "n": 30,
+        "mean_ms": 4.707,
+        "std_ms": 1.5721,
+        "ci95_ms": 0.5626,
+        "median_ms": 4.2621,
+        "p95_ms": 7.6141,
+        "p99_ms": 10.1653,
+        "min_ms": 3.1879,
+        "max_ms": 10.1653
+      },
+      "postgres_dicycle": {
+        "n": 30,
+        "mean_ms": 1.3253,
+        "std_ms": 0.497,
+        "ci95_ms": 0.1778,
+        "median_ms": 1.2234,
+        "p95_ms": 2.3964,
+        "p99_ms": 2.977,
+        "min_ms": 0.777,
+        "max_ms": 2.977
+      },
+      "neo4j_prune": {
+        "n": 30,
+        "mean_ms": 8.479,
+        "std_ms": 2.0066,
+        "ci95_ms": 0.7181,
+        "median_ms": 8.3639,
+        "p95_ms": 12.8788,
+        "p99_ms": 14.6152,
+        "min_ms": 5.0226,
+        "max_ms": 14.6152
+      },
+      "postgres_prune": {
+        "n": 30,
+        "mean_ms": 2.4784,
+        "std_ms": 0.9234,
+        "ci95_ms": 0.3304,
+        "median_ms": 2.1658,
+        "p95_ms": 3.8454,
+        "p99_ms": 6.034,
+        "min_ms": 1.4985,
+        "max_ms": 6.034
+      },
+      "neo4j_hotswap": {
+        "n": 30,
+        "mean_ms": 7.942,
+        "std_ms": 2.0286,
+        "ci95_ms": 0.7259,
+        "median_ms": 7.5046,
+        "p95_ms": 11.5485,
+        "p99_ms": 13.7009,
+        "min_ms": 4.8952,
+        "max_ms": 13.7009
+      }
+    },
+    {
+      "nodes": 100,
+      "hyperedges": 108,
+      "cycle_nodes": 36,
+      "neo4j_dicycle": {
+        "n": 30,
+        "mean_ms": 7.4868,
+        "std_ms": 3.5941,
+        "ci95_ms": 1.2861,
+        "median_ms": 6.155,
+        "p95_ms": 16.6958,
+        "p99_ms": 19.8186,
+        "min_ms": 4.1582,
+        "max_ms": 19.8186
+      },
+      "postgres_dicycle": {
+        "n": 30,
+        "mean_ms": 1.3779,
+        "std_ms": 0.1865,
+        "ci95_ms": 0.0667,
+        "median_ms": 1.3999,
+        "p95_ms": 1.6313,
+        "p99_ms": 1.9987,
+        "min_ms": 1.004,
+        "max_ms": 1.9987
+      },
+      "neo4j_prune": {
+        "n": 30,
+        "mean_ms": 12.494,
+        "std_ms": 2.4778,
+        "ci95_ms": 0.8867,
+        "median_ms": 12.0178,
+        "p95_ms": 16.8153,
+        "p99_ms": 17.8958,
+        "min_ms": 7.8333,
+        "max_ms": 17.8958
+      },
+      "postgres_prune": {
+        "n": 30,
+        "mean_ms": 4.5805,
+        "std_ms": 1.2658,
+        "ci95_ms": 0.453,
+        "median_ms": 4.4651,
+        "p95_ms": 6.5381,
+        "p99_ms": 8.8668,
+        "min_ms": 2.4766,
+        "max_ms": 8.8668
+      },
+      "neo4j_hotswap": {
+        "n": 30,
+        "mean_ms": 7.9022,
+        "std_ms": 3.1619,
+        "ci95_ms": 1.1315,
+        "median_ms": 7.354,
+        "p95_ms": 14.7387,
+        "p99_ms": 17.285,
+        "min_ms": 4.0994,
+        "max_ms": 17.285
+      }
+    },
+    {
+      "nodes": 250,
+      "hyperedges": 273,
+      "cycle_nodes": 96,
+      "neo4j_dicycle": {
+        "n": 30,
+        "mean_ms": 6.6945,
+        "std_ms": 1.7878,
+        "ci95_ms": 0.6397,
+        "median_ms": 6.3797,
+        "p95_ms": 11.0019,
+        "p99_ms": 13.0362,
+        "min_ms": 4.6858,
+        "max_ms": 13.0362
+      },
+      "postgres_dicycle": {
+        "n": 30,
+        "mean_ms": 2.1761,
+        "std_ms": 0.3327,
+        "ci95_ms": 0.1191,
+        "median_ms": 2.0888,
+        "p95_ms": 3.1059,
+        "p99_ms": 3.3231,
+        "min_ms": 1.89,
+        "max_ms": 3.3231
+      },
+      "neo4j_prune": {
+        "n": 30,
+        "mean_ms": 5.4205,
+        "std_ms": 1.2347,
+        "ci95_ms": 0.4418,
+        "median_ms": 5.3168,
+        "p95_ms": 8.0618,
+        "p99_ms": 9.9271,
+        "min_ms": 3.9345,
+        "max_ms": 9.9271
+      },
+      "postgres_prune": {
+        "n": 30,
+        "mean_ms": 1.9679,
+        "std_ms": 0.4549,
+        "ci95_ms": 0.1628,
+        "median_ms": 1.802,
+        "p95_ms": 2.9921,
+        "p99_ms": 3.5246,
+        "min_ms": 1.5005,
+        "max_ms": 3.5246
+      },
+      "neo4j_hotswap": {
+        "n": 30,
+        "mean_ms": 4.4417,
+        "std_ms": 1.3136,
+        "ci95_ms": 0.4701,
+        "median_ms": 4.032,
+        "p95_ms": 7.2878,
+        "p99_ms": 9.0237,
+        "min_ms": 3.1349,
+        "max_ms": 9.0237
+      }
+    }
+  ],
+  "window_ablation": [
+    {
+      "n": 160,
+      "mean_ms": 112.5381,
+      "std_ms": 153.0809,
+      "ci95_ms": 23.7201,
+      "median_ms": 52.3542,
+      "p95_ms": 439.5005,
+      "p99_ms": 733.3355,
+      "min_ms": 5.6857,
+      "max_ms": 1028.3258,
+      "window": 1,
+      "daemons": 16,
+      "throughput_tasks_s": 134.19,
+      "recheck_retries": 326,
+      "transient_errors": 0,
+      "zero_duplicate_claims": true
+    },
+    {
+      "n": 160,
+      "mean_ms": 29.375,
+      "std_ms": 23.4372,
+      "ci95_ms": 3.6316,
+      "median_ms": 19.6582,
+      "p95_ms": 79.8242,
+      "p99_ms": 104.1131,
+      "min_ms": 4.595,
+      "max_ms": 144.1411,
+      "window": 4,
+      "daemons": 16,
+      "throughput_tasks_s": 475.18,
+      "recheck_retries": 68,
+      "transient_errors": 0,
+      "zero_duplicate_claims": true
+    },
+    {
+      "n": 160,
+      "mean_ms": 23.7007,
+      "std_ms": 17.1637,
+      "ci95_ms": 2.6595,
+      "median_ms": 18.7149,
+      "p95_ms": 61.4438,
+      "p99_ms": 88.7626,
+      "min_ms": 3.944,
+      "max_ms": 119.5918,
+      "window": 8,
+      "daemons": 16,
+      "throughput_tasks_s": 594.73,
+      "recheck_retries": 24,
+      "transient_errors": 0,
+      "zero_duplicate_claims": true
+    },
+    {
+      "n": 160,
+      "mean_ms": 18.6926,
+      "std_ms": 9.2009,
+      "ci95_ms": 1.4257,
+      "median_ms": 16.725,
+      "p95_ms": 34.2241,
+      "p99_ms": 57.2094,
+      "min_ms": 6.4235,
+      "max_ms": 70.4545,
+      "window": 16,
+      "daemons": 16,
+      "throughput_tasks_s": 732.38,
+      "recheck_retries": 7,
+      "transient_errors": 0,
+      "zero_duplicate_claims": true
+    },
+    {
+      "n": 160,
+      "mean_ms": 22.9142,
+      "std_ms": 13.3645,
+      "ci95_ms": 2.0709,
+      "median_ms": 19.6433,
+      "p95_ms": 51.7792,
+      "p99_ms": 73.8597,
+      "min_ms": 5.1881,
+      "max_ms": 78.0983,
+      "window": 32,
+      "daemons": 16,
+      "throughput_tasks_s": 563.7,
+      "recheck_retries": 16,
+      "transient_errors": 0,
+      "zero_duplicate_claims": true
+    },
+    {
+      "n": 160,
+      "mean_ms": 22.0989,
+      "std_ms": 18.1015,
+      "ci95_ms": 2.8049,
+      "median_ms": 17.5316,
+      "p95_ms": 48.782,
+      "p99_ms": 121.0583,
+      "min_ms": 4.4585,
+      "max_ms": 135.9574,
+      "window": 64,
+      "daemons": 16,
+      "throughput_tasks_s": 588.88,
+      "recheck_retries": 20,
+      "transient_errors": 0,
+      "zero_duplicate_claims": true
+    }
+  ],
+  "sync_async_continuum_rtt": [
+    {
+      "injected_rtt_ms": 0,
+      "aux_sink_ms": 25.0,
+      "sync": {
+        "n": 20,
+        "mean_ms": 86.1484,
+        "std_ms": 13.6876,
+        "ci95_ms": 5.9989,
+        "median_ms": 85.0325,
+        "p95_ms": 105.02,
+        "p99_ms": 108.1917,
+        "min_ms": 66.3548,
+        "max_ms": 108.1917
+      },
+      "async": {
+        "n": 20,
+        "mean_ms": 44.0803,
+        "std_ms": 8.2729,
+        "ci95_ms": 3.6258,
+        "median_ms": 43.8379,
+        "p95_ms": 57.0869,
+        "p99_ms": 62.2953,
+        "min_ms": 30.3087,
+        "max_ms": 62.2953
+      },
+      "async_reduction_pct": 48.83
+    },
+    {
+      "injected_rtt_ms": 5,
+      "aux_sink_ms": 25.0,
+      "sync": {
+        "n": 20,
+        "mean_ms": 157.801,
+        "std_ms": 12.6929,
+        "ci95_ms": 5.5629,
+        "median_ms": 157.2219,
+        "p95_ms": 173.635,
+        "p99_ms": 173.9634,
+        "min_ms": 131.4433,
+        "max_ms": 173.9634
+      },
+      "async": {
+        "n": 20,
+        "mean_ms": 96.9524,
+        "std_ms": 20.8673,
+        "ci95_ms": 9.1455,
+        "median_ms": 90.9739,
+        "p95_ms": 149.2959,
+        "p99_ms": 150.879,
+        "min_ms": 77.447,
+        "max_ms": 150.879
+      },
+      "async_reduction_pct": 38.56
+    },
+    {
+      "injected_rtt_ms": 20,
+      "aux_sink_ms": 25.0,
+      "sync": {
+        "n": 20,
+        "mean_ms": 312.3695,
+        "std_ms": 9.8196,
+        "ci95_ms": 4.3036,
+        "median_ms": 311.516,
+        "p95_ms": 329.5387,
+        "p99_ms": 334.9383,
+        "min_ms": 292.2739,
+        "max_ms": 334.9383
+      },
+      "async": {
+        "n": 20,
+        "mean_ms": 229.3687,
+        "std_ms": 8.0583,
+        "ci95_ms": 3.5317,
+        "median_ms": 230.3428,
+        "p95_ms": 239.2706,
+        "p99_ms": 243.8871,
+        "min_ms": 214.7015,
+        "max_ms": 243.8871
+      },
+      "async_reduction_pct": 26.57
+    },
+    {
+      "injected_rtt_ms": 50,
+      "aux_sink_ms": 25.0,
+      "sync": {
+        "n": 20,
+        "mean_ms": 613.4591,
+        "std_ms": 10.9722,
+        "ci95_ms": 4.8088,
+        "median_ms": 609.8191,
+        "p95_ms": 632.3564,
+        "p99_ms": 632.9405,
+        "min_ms": 595.6014,
+        "max_ms": 632.9405
+      },
+      "async": {
+        "n": 20,
+        "mean_ms": 469.2504,
+        "std_ms": 12.5881,
+        "ci95_ms": 5.517,
+        "median_ms": 472.7614,
+        "p95_ms": 484.9265,
+        "p99_ms": 486.5023,
+        "min_ms": 441.2057,
+        "max_ms": 486.5023
+      },
+      "async_reduction_pct": 23.51
+    }
+  ],
+  "telemetry_uplink_scaling": [
+    {
+      "streams": 1,
+      "raw_bytes_per_s": 240000,
+      "edge_bytes_per_s": 73,
+      "raw_mbps": 1.92,
+      "edge_mbps": 0.000584,
+      "filtration_pct": 99.9696,
+      "extract_time_ms": 115.96
+    },
+    {
+      "streams": 2,
+      "raw_bytes_per_s": 480000,
+      "edge_bytes_per_s": 146,
+      "raw_mbps": 3.84,
+      "edge_mbps": 0.001168,
+      "filtration_pct": 99.9696,
+      "extract_time_ms": 194.92
+    },
+    {
+      "streams": 4,
+      "raw_bytes_per_s": 960000,
+      "edge_bytes_per_s": 291,
+      "raw_mbps": 7.68,
+      "edge_mbps": 0.002328,
+      "filtration_pct": 99.9697,
+      "extract_time_ms": 333.38
+    },
+    {
+      "streams": 8,
+      "raw_bytes_per_s": 1920000,
+      "edge_bytes_per_s": 583,
+      "raw_mbps": 15.36,
+      "edge_mbps": 0.004664,
+      "filtration_pct": 99.9696,
+      "extract_time_ms": 778.3
+    },
+    {
+      "streams": 16,
+      "raw_bytes_per_s": 3840000,
+      "edge_bytes_per_s": 1163,
+      "raw_mbps": 30.72,
+      "edge_mbps": 0.009304,
+      "filtration_pct": 99.9697,
+      "extract_time_ms": 1500.56
+    }
+  ]
+}
