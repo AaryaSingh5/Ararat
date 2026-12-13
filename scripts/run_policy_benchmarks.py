@@ -51,8 +51,10 @@ def summarize(samples_ms):
 
 
 def run_mojo_policy_suite():
-    cmd = ["pixi", "run", "mojo", "scripts/bench_heuristic.mojo"]
-    proc = subprocess.run(cmd, capture_output=True, text=True, check=True)
+    cmd = ["pixi", "run", "mojo", "-I", ".", "scripts/bench_heuristic.mojo"]
+    proc = subprocess.run(cmd, capture_output=True, text=True)
+    if proc.returncode != 0:
+        raise RuntimeError(f"Mojo benchmark failed (code {proc.returncode}):\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}")
     # stdout may contain other lines if pixi prints warnings; take last JSON line
     lines = [ln.strip() for ln in proc.stdout.splitlines() if ln.strip().startswith("{")]
     if not lines:
