@@ -1,4 +1,4 @@
-# Ararat
+# Ararat 🏔️
 
 **Neo4j-Native Software-Defined DHG Workflow Orchestrator**
 
