@@ -126,26 +126,30 @@ def main():
     # Highlight key named presets from s16
     s16_map = {r["policy"]: r for r in s16}
     highlights = [
-        ("LATENCY_FIRST", "Latency-First", "#1f77b4", "s", (-58, 6)),
-        ("ENERGY_AWARE", "Energy / Bal. Green", "#2ca02c", "*", (-72, -14)),
-        ("COST_AWARE", "Cost-Aware", "#ff7f0e", "D", (8, -4)),
+        ("LATENCY_FIRST", "Latency-First", "#1f77b4", "s", (15.6, 860.0), True),
+        ("ENERGY_AWARE", "Energy / Bal. Green", "#2ca02c", "*", (13.2, 220.0), True),
+        ("COST_AWARE", "Cost-Aware", "#ff7f0e", "D", (14.2, 1345.0), False),
     ]
-    for pol, lbl, col, mk, offset in highlights:
+    for pol, lbl, col, mk, txt_xy, use_arrow in highlights:
         row = s16_map[pol]
         ax3.scatter(
             [row["total_cost_hr"]], [row["total_power_w"]],
             color=col, marker=mk, s=110 if mk == "*" else 65,
             edgecolors="black", linewidths=0.7, zorder=5,
         )
-        ax3.annotate(
-            lbl,
+        kw_ann = dict(
             xy=(row["total_cost_hr"], row["total_power_w"]),
-            xytext=offset,
-            textcoords="offset points",
+            xytext=txt_xy,
+            textcoords="data",
             fontsize=6.8,
             fontweight="bold",
             color=col,
+            ha="left" if not use_arrow else "center",
+            va="center",
         )
+        if use_arrow:
+            kw_ann["arrowprops"] = dict(arrowstyle="-|>", color=col, lw=0.9, shrinkA=2, shrinkB=4)
+        ax3.annotate(lbl, **kw_ann)
 
     cbar = fig.colorbar(sc, ax=ax3, fraction=0.046, pad=0.03)
     cbar.set_label("Active Hosts", fontsize=7.5)
@@ -154,10 +158,8 @@ def main():
     ax3.set_xlabel("Total Hourly Cost (Cost Units/h)")
     ax3.set_ylabel("Total Cluster Power (W)")
     ax3.set_title(r"(c) Cost-Power Frontier ($\eta, \kappa$ Sweep)")
-    x_pad = max(0.8, (float(np.max(p_costs)) - float(np.min(p_costs))) * 0.25)
-    y_pad = max(25.0, (float(np.max(p_powers)) - float(np.min(p_powers))) * 0.22)
-    ax3.set_xlim(float(np.min(p_costs)) - x_pad * 0.6, float(np.max(p_costs)) + x_pad)
-    ax3.set_ylim(float(np.min(p_powers)) - y_pad * 0.7, float(np.max(p_powers)) + y_pad)
+    ax3.set_xlim(9.0, 20.5)
+    ax3.set_ylim(140.0, 1660.0)
     ax3.grid(True)
     ax3.legend(loc="upper right", fontsize=6.8, framealpha=0.95)
 
