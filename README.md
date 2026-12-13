@@ -2,7 +2,7 @@
 
 **Neo4j-Native Software-Defined DHG Workflow Orchestrator**
 
-**Ararat** is a general-purpose orchestration framework for **Software-Defined Workflows (SDW)**. Implemented in **Mojo** (`0.26.3`, via `pixi.lock`) and integrated natively with **Neo4j** (`5.x`), Ararat models workflows as **Directed Hypergraphs (DHG)** to coordinate distributed closed-loop systems (such as peripheral neuromodulation control loops) across edge-cloud topologies.
+**Ararat** is a general-purpose orchestration framework for **Software-Defined Workflows (SDW)**. Implemented in **Mojo** (`0.26.3`, via `pixi.lock`) and integrated natively with **Neo4j** (`5.x`), Ararat models workflows as **Directed Hypergraphs (DHG)** to coordinate distributed closed-loop systems (such as peripheral neuromodulation control loops) across compute continuum topologies.
 
 ---
 
@@ -68,10 +68,10 @@ Supports both **Synchronous (Blocking)** hyperedges (`CONFIRMED` ACK semantics) 
 - **Local** Python/script processes with argument-list execution (`shell=False`) and automatic retries.
 
 ### Link-Aware Fine-Grained Placement
-[src/optimization/heuristics.mojo](src/optimization/heuristics.mojo) implements `FineGrainedHeuristic` ($O(|V| + |E|)$) evaluating available CPU, memory, incident link latency, and aggregate outgoing link bandwidth alongside resource deduction (`reserve_resources`) and `CoarseGrainedHeuristic`. On the 12-node European Core topology ([src/sim/topology.mojo](src/sim/topology.mojo)), Paris (degree 4, 40 Gbps aggregate span bandwidth) scores `597.4` vs `397.4` for peripheral degree-2 nodes such as London.
+[src/optimization/heuristics.mojo](src/optimization/heuristics.mojo) implements `FineGrainedHeuristic` ($O(|V| \cdot |E|)$ flat-link scan) evaluating available CPU, memory, incident link latency, and aggregate outgoing link bandwidth alongside resource deduction (`reserve_resources`), `BandwidthAllocator`, and `CoarseGrainedHeuristic`. On the 12-node European Core topology ([src/sim/topology.mojo](src/sim/topology.mojo)), Paris (degree 4, 40 Gbps aggregate span bandwidth) scores `597.4` vs `397.4` for peripheral degree-2 nodes such as London; across a 3-tier Edge, Fog, and Cloud compute continuum, sequential placement preserves Edge capacity before spilling into Fog and Cloud (`15.5 ms` vs `38.5 ms` for CPU-greedy scheduling).
 
 ### Reproducible Live Benchmarks
-`scripts/run_benchmarks.py` runs empirical evaluations against live **Neo4j 5.x** and **PostgreSQL 16** containers, measuring primitive latencies, 1-to-16 worker concurrency scaling (vs PostgreSQL row-lock polling, `SKIP LOCKED`, and append-only event replay), measured 30 kHz LFP payload filtration (`>99%`), trace-driven 50-trial QoE stability with 95% confidence intervals, and cost sensitivity across $w_b / w_c \in [0.1, 2.0]$.
+`scripts/run_benchmarks.py` and `scripts/run_continuum_benchmarks.py` execute empirical evaluations against live **Neo4j 5.x**, **PostgreSQL 16**, and compiled **Mojo 0.26.3** runtimes, measuring primitive latencies, 1-to-16 worker concurrency scaling (vs PostgreSQL row-lock polling, `SKIP LOCKED`, and append-only event replay), candidate window ablation ($W \in \{1, 4, 8, 16, 32, 64\}$), DHG graph-size scaling (`10..250` nodes), sync vs async thin-edge RTT tiers, measured 30 kHz LFP uplink scaling (`1..16` streams, `99.97%` filtration), 3-tier continuum placement spillover, trace-driven 50-trial QoE stability with 95% confidence intervals, and cost sensitivity across $w_b / w_c \in [0.1, 2.0]$.
 
 ---
 
@@ -86,11 +86,14 @@ Ararat/
 │   ├── sim/            # Topology, QoE, and cost evaluation engines
 │   └── optimization/   # FineGrainedHeuristic, CoarseGrainedHeuristic, BandwidthAllocator
 ├── scripts/
-│   ├── run_benchmarks.py            # Live Neo4j & PostgreSQL empirical benchmark suite
+│   ├── run_benchmarks.py            # Live Neo4j & PostgreSQL core benchmark suite
+│   ├── run_continuum_benchmarks.py  # Live compute continuum scaling & spillover suite
+│   ├── bench_heuristic.mojo         # Compiled Mojo placement & spillover benchmark
 │   ├── northbound_api.py            # Northbound HTTP API for live topology & hot-swaps
 │   ├── mininet_topo.py              # Mininet 12-node network emulation (100 Mbps, 10 ms tc)
 │   ├── evaluation_metrics.csv       # Empirical benchmark metrics exported for plotting
-│   ├── generate_plots.py            # 4-panel evaluation figure generator
+│   ├── generate_plots.py            # Core 4-panel evaluation figure generator
+│   ├── generate_continuum_plots.py  # Compute continuum placement & control-plane figures
 │   ├── bayesian_optimizer.py        # GP-UCB stimulation parameter optimizer
 │   ├── feature_extractor.py         # LFP gamma-band biomarker extractor
 │   ├── stimulator.py                # Pulse delivery agent
@@ -118,12 +121,14 @@ bash setup.sh
    ```bash
    export NEO4J_PASSWORD=araratbench
    python3 scripts/run_benchmarks.py
+   python3 scripts/run_continuum_benchmarks.py
    ```
-   This captures environment metadata, runs live primitive microbenchmarks, 1-to-16 concurrent worker scaling, telemetry filtration, and trace-driven QoE evaluations, outputting `scripts/benchmark_results.json` and `scripts/evaluation_metrics.csv`.
+   These capture environment metadata, run live primitive microbenchmarks, 1-to-16 concurrent worker scaling, window ablation, DHG scaling, continuum placement spillover, telemetry filtration, and trace-driven QoE evaluations, outputting `scripts/benchmark_results.json`, `scripts/continuum_results.json`, and `scripts/evaluation_metrics.csv`.
 
-2. Regenerate the 4-panel evaluation figure:
+2. Regenerate the evaluation figures:
    ```bash
    pixi run python scripts/generate_plots.py
+   pixi run python scripts/generate_continuum_plots.py
    ```
 
 ### Running Use Cases, CLI, and Tests
