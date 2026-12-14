@@ -2,7 +2,7 @@
 
 **A Graph-Native Control Plane for Adaptive Scientific Workflow Orchestration**
 
-**Ararat** is a general-purpose orchestration framework for **Software-Defined Workflows (SDW)**. Implemented in **Mojo** (`0.26.3`, via `pixi.lock`) and integrated natively with **Neo4j** (`5.x`), Ararat models workflows as **Directed Hypergraphs (DHG)** to coordinate distributed closed-loop systems (such as peripheral neuromodulation control loops) across compute continuum topologies.
+**Ararat** is a graph-native orchestration framework for adaptive **Software-Defined Workflows (SDW)** across the compute continuum. Built in **Mojo** (`0.26.3`, via `pixi.lock`) and backed natively by **Neo4j** (`5.x`), Ararat decouples a stateless, database-resident control plane from containerized and local data-plane execution (Docker, Singularity/Apptainer, and local agents). Workflows are modeled as general many-to-many **Directed Hypergraphs (DHG)** ($H = (T, D)$) supporting directed feedback cycles, synchronous blocking and asynchronous non-blocking ("thin") edges, multi-source synchronization (`ALL`) and disjunctive cohort failover (`ANY`), and zero-downtime runtime hot-swapping over an authenticated Northbound HTTP API. Beyond closed-loop coordination, Ararat provides compiled multi-objective placement (`LATENCY_FIRST`, `ENERGY_AWARE`, `CARBON_AWARE`, `COST_AWARE`, and `BALANCED_GREEN`) alongside immutable SHA-256 execution provenance exported as FAIR-compliant Workflow Run RO-Crate 1.1 / W3C PROV bundles, demonstrated across closed-loop neuromodulation, edge-continuum analytics, federated carbon-aware Earth-Observation pipelines, and redundant multi-source sensor fusion.
 
 ---
 
