@@ -296,6 +296,26 @@ class TestNorthboundAndBandwidth(unittest.TestCase):
             self.assertGreater(http["post_policy_auth_200"]["mean_ms"], http["post_policy_401"]["mean_ms"])
             self.assertGreater(http["post_hotswap_auth_200"]["mean_ms"], http["post_hotswap_401"]["mean_ms"])
 
+    def test_continuum_live_results_invariants(self):
+        res_path = os.path.join("scripts", "continuum_live_results.json")
+        if os.path.exists(res_path):
+            with open(res_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            rt = data["graph_native_roundtrip"]
+            self.assertEqual(rt["selected_edge_pct"], 100.0)
+            self.assertGreater(rt["total_roundtrip_ms"]["mean_ms"], rt["read_ms"]["mean_ms"])
+            fo = data["tier_outage_failover"]
+            self.assertEqual(fo["total_task_completions"], 48)
+            self.assertEqual(fo["provenance_records_retained"], 48)
+            self.assertTrue(fo["zero_duplicates"])
+            cg = data["docker_cgroup_tiers"]
+            self.assertEqual(cg["total_valid_runs"], 30)
+            fj = data["fork_join_hybrid_dhg"]
+            self.assertEqual(fj["total_completions"], 60)
+            self.assertEqual(fj["duplicate_claims"], 0)
+            self.assertEqual(fj["fanin_ordering_verified"], 10)
+            self.assertEqual(fj["provenance_records"], 60)
+
     def test_bandwidth_reservation_math(self):
         # Mirrors BandwidthAllocator: required = bitrate * safety_factor
         available = 10000.0

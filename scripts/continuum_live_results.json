@@ -1,0 +1,225 @@
+{
+  "graph_native_roundtrip": {
+    "read_ms": {
+      "n": 30,
+      "mean_ms": 13.5195,
+      "std_ms": 2.6462,
+      "ci95_ms": 0.9469,
+      "median_ms": 13.1882,
+      "p95_ms": 16.3652,
+      "p99_ms": 24.1342,
+      "min_ms": 10.203,
+      "max_ms": 24.1342
+    },
+    "score_ms": {
+      "n": 30,
+      "mean_ms": 0.0269,
+      "std_ms": 0.0065,
+      "ci95_ms": 0.0023,
+      "median_ms": 0.0251,
+      "p95_ms": 0.0368,
+      "p99_ms": 0.0494,
+      "min_ms": 0.0207,
+      "max_ms": 0.0494
+    },
+    "commit_ms": {
+      "n": 30,
+      "mean_ms": 9.0549,
+      "std_ms": 2.4602,
+      "ci95_ms": 0.8804,
+      "median_ms": 8.5385,
+      "p95_ms": 14.9398,
+      "p99_ms": 16.222,
+      "min_ms": 6.2038,
+      "max_ms": 16.222
+    },
+    "total_roundtrip_ms": {
+      "n": 30,
+      "mean_ms": 22.6013,
+      "std_ms": 4.6482,
+      "ci95_ms": 1.6633,
+      "median_ms": 21.9158,
+      "p95_ms": 31.3741,
+      "p99_ms": 39.1097,
+      "min_ms": 17.2173,
+      "max_ms": 39.1097
+    },
+    "selected_edge_pct": 100.0
+  },
+  "tier_outage_failover": {
+    "edge_to_fog_failover_ms": {
+      "n": 10,
+      "mean_ms": 33.9129,
+      "std_ms": 5.9713,
+      "ci95_ms": 3.7011,
+      "median_ms": 32.7525,
+      "p95_ms": 44.0875,
+      "p99_ms": 44.0875,
+      "min_ms": 26.2736,
+      "max_ms": 44.0875
+    },
+    "fog_to_cloud_failover_ms": {
+      "n": 10,
+      "mean_ms": 34.2873,
+      "std_ms": 8.2952,
+      "ci95_ms": 5.1414,
+      "median_ms": 37.185,
+      "p95_ms": 43.6944,
+      "p99_ms": 43.6944,
+      "min_ms": 22.836,
+      "max_ms": 43.6944
+    },
+    "total_cycles": 12,
+    "total_task_completions": 48,
+    "provenance_records_retained": 48,
+    "zero_duplicates": true,
+    "timeline": [
+      {
+        "cycle": 1,
+        "active_tier": "EDGE",
+        "mean_mapped_link_lat_ms": 3.0,
+        "failover_rebind_ms": 0.0,
+        "cycle_exec_ms": 502.565
+      },
+      {
+        "cycle": 2,
+        "active_tier": "EDGE",
+        "mean_mapped_link_lat_ms": 3.0,
+        "failover_rebind_ms": 0.0,
+        "cycle_exec_ms": 51.543
+      },
+      {
+        "cycle": 3,
+        "active_tier": "EDGE",
+        "mean_mapped_link_lat_ms": 3.0,
+        "failover_rebind_ms": 0.0,
+        "cycle_exec_ms": 57.466
+      },
+      {
+        "cycle": 4,
+        "active_tier": "EDGE",
+        "mean_mapped_link_lat_ms": 3.0,
+        "failover_rebind_ms": 0.0,
+        "cycle_exec_ms": 60.364
+      },
+      {
+        "cycle": 5,
+        "active_tier": "FOG",
+        "mean_mapped_link_lat_ms": 15.0,
+        "failover_rebind_ms": 30.708,
+        "cycle_exec_ms": 97.839
+      },
+      {
+        "cycle": 6,
+        "active_tier": "FOG",
+        "mean_mapped_link_lat_ms": 15.0,
+        "failover_rebind_ms": 0.0,
+        "cycle_exec_ms": 70.269
+      },
+      {
+        "cycle": 7,
+        "active_tier": "FOG",
+        "mean_mapped_link_lat_ms": 15.0,
+        "failover_rebind_ms": 0.0,
+        "cycle_exec_ms": 63.73
+      },
+      {
+        "cycle": 8,
+        "active_tier": "FOG",
+        "mean_mapped_link_lat_ms": 15.0,
+        "failover_rebind_ms": 0.0,
+        "cycle_exec_ms": 74.889
+      },
+      {
+        "cycle": 9,
+        "active_tier": "CLOUD",
+        "mean_mapped_link_lat_ms": 55.0,
+        "failover_rebind_ms": 36.891,
+        "cycle_exec_ms": 97.49
+      },
+      {
+        "cycle": 10,
+        "active_tier": "CLOUD",
+        "mean_mapped_link_lat_ms": 55.0,
+        "failover_rebind_ms": 0.0,
+        "cycle_exec_ms": 50.221
+      },
+      {
+        "cycle": 11,
+        "active_tier": "CLOUD",
+        "mean_mapped_link_lat_ms": 55.0,
+        "failover_rebind_ms": 0.0,
+        "cycle_exec_ms": 62.668
+      },
+      {
+        "cycle": 12,
+        "active_tier": "CLOUD",
+        "mean_mapped_link_lat_ms": 55.0,
+        "failover_rebind_ms": 0.0,
+        "cycle_exec_ms": 49.713
+      }
+    ]
+  },
+  "docker_cgroup_tiers": {
+    "EDGE": {
+      "n": 10,
+      "mean_ms": 1089.3811,
+      "std_ms": 105.1298,
+      "ci95_ms": 65.1601,
+      "median_ms": 1097.5021,
+      "p95_ms": 1235.3694,
+      "p99_ms": 1235.3694,
+      "min_ms": 929.1683,
+      "max_ms": 1235.3694,
+      "cpus": 0.5,
+      "memory_limit": "256m"
+    },
+    "FOG": {
+      "n": 10,
+      "mean_ms": 783.0597,
+      "std_ms": 55.2012,
+      "ci95_ms": 34.214,
+      "median_ms": 784.197,
+      "p95_ms": 884.3588,
+      "p99_ms": 884.3588,
+      "min_ms": 713.4524,
+      "max_ms": 884.3588,
+      "cpus": 1.0,
+      "memory_limit": "512m"
+    },
+    "CLOUD": {
+      "n": 10,
+      "mean_ms": 780.3124,
+      "std_ms": 72.704,
+      "ci95_ms": 45.0624,
+      "median_ms": 802.2488,
+      "p95_ms": 858.8407,
+      "p99_ms": 858.8407,
+      "min_ms": 668.7832,
+      "max_ms": 858.8407,
+      "cpus": 2.0,
+      "memory_limit": "1024m"
+    },
+    "total_valid_runs": 30
+  },
+  "fork_join_hybrid_dhg": {
+    "cycles": 10,
+    "workers": 4,
+    "nodes_per_cycle": 6,
+    "total_completions": 60,
+    "duplicate_claims": 0,
+    "fanin_ordering_verified": 10,
+    "provenance_records": 60,
+    "cycle_latency_ms": {
+      "n": 10,
+      "mean_ms": 87.9016,
+      "std_ms": 70.455,
+      "ci95_ms": 43.6685,
+      "median_ms": 65.115,
+      "p95_ms": 287.2498,
+      "p99_ms": 287.2498,
+      "min_ms": 54.497,
+      "max_ms": 287.2498
+    }
+  }
+}

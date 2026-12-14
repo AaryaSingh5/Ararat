@@ -90,20 +90,22 @@ Ararat/
 │   ├── sim/            # Topology, QoE, and cost evaluation engines
 │   └── optimization/   # FineGrainedHeuristic, CoarseGrainedHeuristic, BandwidthAllocator
 ├── scripts/
-│   ├── run_benchmarks.py            # Live Neo4j & PostgreSQL core benchmark suite
-│   ├── run_continuum_benchmarks.py  # Live compute continuum scaling & spillover suite
-│   ├── run_resilience_benchmarks.py # Fault-injection, Northbound HTTP, & (lambda, mu) suite
-│   ├── run_policy_benchmarks.py     # Energy-, carbon-, & cost-aware policy + Pareto suite
-│   ├── run_fair_benchmarks.py       # Live Neo4j RO-Crate provenance & Bearer auth benchmark
-│   ├── bench_heuristic.mojo         # Compiled Mojo placement, spillover, & policy benchmark
-│   ├── northbound_api.py            # Northbound HTTP API (topology, hot-swap, policy, provenance)
-│   ├── export_rocrate.py            # Offline / live FAIR Workflow Run RO-Crate JSON-LD exporter
-│   ├── mininet_topo.py              # Mininet 12-node network emulation (100 Mbps, 10 ms tc)
-│   ├── evaluation_metrics.csv       # Empirical benchmark metrics exported for plotting
-│   ├── generate_plots.py            # Core 4-panel evaluation figure generator
-│   ├── generate_continuum_plots.py  # Compute continuum placement & control-plane figures
-│   ├── generate_resilience_plot.py  # Placement sensitivity & HTTP API figure generator
-│   ├── generate_policy_plots.py     # Energy, carbon, & Pareto frontier figure generator
+│   ├── run_benchmarks.py              # Live Neo4j & PostgreSQL core benchmark suite
+│   ├── run_continuum_benchmarks.py    # Live compute continuum scaling & spillover suite
+│   ├── run_continuum_live_testbed.py  # Live Neo4j round-trip, failover, cgroup, & fork-join suite
+│   ├── run_resilience_benchmarks.py   # Fault-injection, Northbound HTTP, & (lambda, mu) suite
+│   ├── run_policy_benchmarks.py       # Energy-, carbon-, & cost-aware policy + Pareto suite
+│   ├── run_fair_benchmarks.py         # Live Neo4j RO-Crate provenance & Bearer auth benchmark
+│   ├── bench_heuristic.mojo           # Compiled Mojo placement, spillover, & policy benchmark
+│   ├── northbound_api.py              # Northbound HTTP API (topology, hot-swap, policy, provenance)
+│   ├── export_rocrate.py              # Offline / live FAIR Workflow Run RO-Crate JSON-LD exporter
+│   ├── mininet_topo.py                # Mininet 12-node network emulation (100 Mbps, 10 ms tc)
+│   ├── evaluation_metrics.csv         # Empirical benchmark metrics exported for plotting
+│   ├── generate_plots.py              # Core 4-panel evaluation figure generator
+│   ├── generate_continuum_plots.py    # Compute continuum placement & control-plane figures
+│   ├── generate_continuum_live_plot.py # Live failover, cgroup, & round-trip figure generator
+│   ├── generate_resilience_plot.py    # Placement sensitivity & HTTP API figure generator
+│   ├── generate_policy_plots.py       # Energy, carbon, & Pareto frontier figure generator
 │   ├── bayesian_optimizer.py        # GP-UCB stimulation parameter optimizer
 │   ├── feature_extractor.py         # LFP gamma-band biomarker extractor
 │   ├── stimulator.py                # Pulse delivery agent
@@ -136,16 +138,18 @@ bash setup.sh
    export NEO4J_PASSWORD=araratbench
    python3 scripts/run_benchmarks.py
    python3 scripts/run_continuum_benchmarks.py
+   python3 scripts/run_continuum_live_testbed.py
    python3 scripts/run_resilience_benchmarks.py
    python3 scripts/run_policy_benchmarks.py
    python3 scripts/run_fair_benchmarks.py
    ```
-   These capture environment metadata and execute the full live benchmark suites, outputting `scripts/benchmark_results.json`, `scripts/continuum_results.json`, `scripts/resilience_results.json`, `scripts/policy_results.json`, `scripts/fair_results.json`, and `scripts/evaluation_metrics.csv`.
+   These capture environment metadata and execute the full live benchmark suites, outputting `scripts/benchmark_results.json`, `scripts/continuum_results.json`, `scripts/continuum_live_results.json`, `scripts/resilience_results.json`, `scripts/policy_results.json`, `scripts/fair_results.json`, and `scripts/evaluation_metrics.csv`.
 
 2. Regenerate the evaluation figures:
    ```bash
    pixi run python scripts/generate_plots.py
    pixi run python scripts/generate_continuum_plots.py
+   pixi run python scripts/generate_continuum_live_plot.py
    pixi run python scripts/generate_resilience_plot.py
    pixi run python scripts/generate_policy_plots.py
    ```
