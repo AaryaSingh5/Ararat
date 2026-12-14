@@ -35,15 +35,15 @@ def main():
     fo = data["tier_outage_failover"]
     cg = data["docker_cgroup_tiers"]
 
-    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(10.4, 3.15))
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(10.5, 3.05))
 
     # (a) Graph-Native Placement Round-Trip & Tier Outage Failover
     labels_a = [
         "Graph\nRead",
         "Graph\nCommit",
         "Full\nRound-Trip",
-        "Edge->Fog\n(4 Svc)",
-        "Fog->Cloud\n(4 Svc)",
+        "Edge->\nFog\n(4 Svc)",
+        "Fog->\nCloud\n(4 Svc)",
     ]
     means_a = [
         rt["read_ms"]["mean_ms"],
@@ -74,7 +74,7 @@ def main():
             fontweight="bold",
         )
     ax1.set_xticks(xa)
-    ax1.set_xticklabels(labels_a, fontsize=7.6)
+    ax1.set_xticklabels(labels_a, fontsize=7.3)
     ax1.set_ylabel("Neo4j Control-Plane Latency (ms)")
     ax1.set_title("(a) Live Graph Read, Commit, & Failover")
     ax1.set_ylim(0, max(m + c for m, c in zip(means_a, ci95_a)) * 1.26)
@@ -135,9 +135,9 @@ def main():
         labels,
         loc="center",
         bbox_to_anchor=(0.50, 0.58),
-        fontsize=6.2,
-        handlelength=1.4,
-        borderpad=0.35,
+        fontsize=5.5,
+        handlelength=1.2,
+        borderpad=0.25,
         framealpha=0.95,
     )
 

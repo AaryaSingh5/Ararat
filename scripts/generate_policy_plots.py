@@ -45,7 +45,7 @@ def main():
     eu = data["european_carbon"]
     pareto = data["pareto_sweep"]
 
-    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(10.6, 3.30))
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(10.6, 3.12))
 
     # --- Panel (a): 3-Tier Compute Continuum (16 Tasks) ---
     labels_a = [SHORT_NAMES[r["policy"]] for r in s16]

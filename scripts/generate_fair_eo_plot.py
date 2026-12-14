@@ -33,7 +33,7 @@ def main():
     with open(os.path.join(script_dir, "usecase_eo_results.json"), "r", encoding="utf-8") as f:
         eo = json.load(f)
 
-    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(10.5, 3.20))
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(10.6, 3.05))
 
     # (a) FAIR Provenance & Bearer-Token Auth Latencies (N=50)
     http = fair["http_provenance_and_auth"]
@@ -63,13 +63,13 @@ def main():
         label="p95 Latency"
     )
     for bar, err, val in zip(b1, ci95_a, means_a):
-        fmt = f"{val:.1f}" if val >= 2.0 else f"{val:.2f}"
+        fmt = f"{val:.1f}"
         ax1.text(
             bar.get_x() + bar.get_width() / 2 - 0.03, val + err + 1.0, fmt,
             ha="center", va="bottom", fontsize=6.4, fontweight="bold"
         )
     for bar, val in zip(b2, p95_a):
-        fmt = f"{val:.1f}" if val >= 2.0 else f"{val:.2f}"
+        fmt = f"{val:.1f}"
         ax1.text(
             bar.get_x() + bar.get_width() / 2 + 0.04, val + 1.0, fmt,
             ha="center", va="bottom", fontsize=6.4
@@ -179,7 +179,7 @@ def main():
     labels = [l.get_label() for l in lines]
     ax3.legend(lines, labels, loc="lower right", bbox_to_anchor=(0.985, 0.13), fontsize=6.5, framealpha=0.95)
 
-    plt.tight_layout(pad=0.25, w_pad=0.45)
+    plt.tight_layout(pad=0.25, w_pad=0.95)
     out_path = os.path.join(script_dir, "fair_eo_usecase.pdf")
     fig.savefig(out_path, bbox_inches="tight", dpi=300)
     paper_dir = os.path.abspath(os.path.join(script_dir, "..", "_paper"))
