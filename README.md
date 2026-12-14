@@ -115,6 +115,7 @@ Ararat/
 │   ├── eo_agents/                   # Carbon-Aware EO data-plane agents (ingest, cloud_mask, ndvi, archive, fusion, calibrate)
 │   └── neuromod-pm/                 # Dockerized neural plant model (python:3.12-slim + plant_model.py)
 ├── workflows/          # YAML-based DHG workflow definitions
+├── docs/               # Tutorial (docs/Tutorial.md) and User Guide (docs/USER-GUIDE.md)
 ├── tests/              # Automated Python test suite (tests/test_all.py)
 ├── CITATION.cff        # FAIR4RS CFF 1.2.0 software citation descriptor
 ├── codemeta.json       # FAIR4RS CodeMeta 2.0 JSON-LD descriptor
@@ -126,7 +127,7 @@ Ararat/
 
 ## Getting Started
 
-For step-by-step instructions on creating and running custom YAML workflows, see [Tutorial.md](Tutorial.md). For full YAML schema fields, programmatic Mojo APIs, and Northbound HTTP endpoints, see [USER-GUIDE.md](USER-GUIDE.md).
+For step-by-step instructions on creating and running custom YAML workflows, see [docs/Tutorial.md](docs/Tutorial.md). For full YAML schema fields, programmatic Mojo APIs, and Northbound HTTP endpoints, see [docs/USER-GUIDE.md](docs/USER-GUIDE.md).
 
 ### Prerequisites and Setup
 Ararat uses **Pixi** (targeting `linux-64` for Mojo) and **Docker** for Neo4j (`docker-compose.yml`).
@@ -174,4 +175,4 @@ pixi run mojo main.mojo workflows/neuromodulation.yaml --iterations 5 --backend 
 pixi run mojo main.mojo workflows/neuromodulation.yaml --iterations 5 --backend neo4j
 ```
 
-For YAML schema details and Mojo API examples, see [USER-GUIDE.md](USER-GUIDE.md).
+For YAML schema details and Mojo API examples, see [docs/USER-GUIDE.md](docs/USER-GUIDE.md).
