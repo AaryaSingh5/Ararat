@@ -363,6 +363,62 @@ class TestNorthboundAndBandwidth(unittest.TestCase):
                 self.assertEqual(payload["payload_bytes"], 96)
                 self.assertGreater(payload["tile_reduction_pct"], 99.0)
 
+    def test_multisource_hotswap_validation(self):
+        from scripts.northbound_api import validate_hotswap_payload
+        valid_multi = {
+            "edges": [
+                {"id": 1, "label": "PRIMARY_COHORT", "sources": [0, 1], "destinations": [4, 5], "is_blocking": True}
+            ]
+        }
+        ok, err = validate_hotswap_payload(valid_multi)
+        self.assertTrue(ok, msg=err)
+        self.assertIsNone(err)
+
+        bad_empty = {"edges": [{"id": 1, "label": "BAD", "sources": [], "destinations": [4]}]}
+        ok_bad, err_bad = validate_hotswap_payload(bad_empty)
+        self.assertFalse(ok_bad)
+        self.assertIsNotNone(err_bad)
+
+    @unittest.skipUnless(HAS_YAML, "pyyaml not installed in host Python")
+    def test_multisource_yaml_and_agents(self):
+        with open(os.path.join("workflows", "multisource_fusion.yaml"), "r", encoding="utf-8") as f:
+            wf = yaml.safe_load(f)
+        self.assertEqual(len(wf["nodes"]), 6)
+        self.assertEqual(wf["nodes"][4]["join_mode"], "ANY")
+        self.assertEqual(wf["nodes"][5]["join_mode"], "ANY")
+        self.assertEqual(len(wf["edges"]), 2)
+        self.assertEqual(wf["edges"][0]["sources"], [0, 1])
+        self.assertEqual(wf["edges"][0]["destinations"], [4, 5])
+        for agent_file in ("sensor.py", "fusion_alert.py"):
+            res = subprocess.run(
+                [sys.executable, os.path.join("scripts", "multisource_agents", agent_file)],
+                capture_output=True, text=True, check=True,
+            )
+            payload = json.loads(res.stdout)
+            self.assertIn("agent", payload)
+
+    def test_usecase_multisource_results_invariants(self):
+        res_path = os.path.join("scripts", "usecase_multisource_results.json")
+        if os.path.exists(res_path):
+            with open(res_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            tb = data["tail_barrier"]
+            self.assertEqual(tb["premature_unlocks"], 0)
+            self.assertEqual(tb["simultaneous_head_unlocks"], tb["trials"])
+            ce = data["concurrent_4worker_execution"]
+            self.assertEqual(ce["duplicate_claims"], 0)
+            self.assertEqual(ce["barrier_violations"], 0)
+            self.assertEqual(ce["total_completions"], ce["runs"] * ce["tasks_per_run"])
+            df = data["disjunctive_failover"]
+            self.assertEqual(df["zero_false_blocks"], df["trials"])
+            self.assertEqual(df["backup_cohort_completions"], df["trials"])
+            self.assertGreaterEqual(df["multisource_edge_count"], 2)
+            dl = data["dual_cohort_isolation"]
+            self.assertEqual(dl["both_heads_blocked"], dl["trials"])
+            self.assertEqual(dl["false_leaks"], 0)
+            nb = data["northbound_multisource_hotswap"]
+            self.assertTrue(nb["topology_multisource_verified"])
+
     def test_bandwidth_reservation_math(self):
         # Mirrors BandwidthAllocator: required = bitrate * safety_factor
         available = 10000.0

@@ -5,13 +5,22 @@ struct WorkflowNode(Copyable, Movable):
     var name: String
     var platform: String
     var image: String
+    var join_mode: String
     var contextual_variables: Dict[String, Float64]
     
-    def __init__(out self, id: Int, name: String, platform: String = "", image: String = ""):
+    def __init__(
+        out self,
+        id: Int,
+        name: String,
+        platform: String = "",
+        image: String = "",
+        join_mode: String = "ALL",
+    ):
         self.id = id
         self.name = name
         self.platform = platform
         self.image = image
+        self.join_mode = join_mode
         self.contextual_variables = Dict[String, Float64]()
         
     def __copyinit__(out self, other: Self):
@@ -19,6 +28,7 @@ struct WorkflowNode(Copyable, Movable):
         self.name = other.name
         self.platform = other.platform
         self.image = other.image
+        self.join_mode = other.join_mode
         self.contextual_variables = other.contextual_variables.copy()
 
     def __moveinit__(out self, owned other: Self):
@@ -26,10 +36,11 @@ struct WorkflowNode(Copyable, Movable):
         self.name = other.name
         self.platform = other.platform^
         self.image = other.image^
+        self.join_mode = other.join_mode^
         self.contextual_variables = other.contextual_variables^
 
     def copy(self) -> Self:
-        var res = WorkflowNode(self.id, self.name, self.platform, self.image)
+        var res = WorkflowNode(self.id, self.name, self.platform, self.image, self.join_mode)
         res.contextual_variables = self.contextual_variables.copy()
         return res^
 

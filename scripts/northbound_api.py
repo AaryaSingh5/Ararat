@@ -134,16 +134,27 @@ def validate_hotswap_payload(payload):
     for idx, edge in enumerate(edges):
         if not isinstance(edge, dict):
             return False, f"Edge at index {idx} must be an object."
-        for req in ("id", "label", "source", "destinations"):
+        for req in ("id", "label", "destinations"):
             if req not in edge:
                 return False, f"Edge at index {idx} is missing required field '{req}'."
-        if not isinstance(edge["id"], int) or not isinstance(edge["source"], int):
-            return False, f"Edge at index {idx} must have integer 'id' and 'source'."
+        has_sources = "sources" in edge and edge["sources"] is not None
+        has_source = "source" in edge and edge["source"] is not None
+        if not has_sources and not has_source:
+            return False, f"Edge at index {idx} must provide integer 'source' or non-empty list 'sources'."
+        if not isinstance(edge["id"], int):
+            return False, f"Edge at index {idx} must have integer 'id'."
+        if has_sources:
+            srcs = edge["sources"]
+            if not isinstance(srcs, list) or len(srcs) == 0 or not all(isinstance(s, int) and not isinstance(s, bool) for s in srcs):
+                return False, f"Edge at index {idx} must have a non-empty list of integer 'sources'."
+        else:
+            if not isinstance(edge["source"], int) or isinstance(edge["source"], bool):
+                return False, f"Edge at index {idx} must have integer 'source'."
         if edge["id"] in seen_ids:
             return False, f"Duplicate hyperedge id: {edge['id']}."
         seen_ids.add(edge["id"])
         dests = edge["destinations"]
-        if not isinstance(dests, list) or len(dests) == 0 or not all(isinstance(d, int) for d in dests):
+        if not isinstance(dests, list) or len(dests) == 0 or not all(isinstance(d, int) and not isinstance(d, bool) for d in dests):
             return False, f"Edge at index {idx} must have a non-empty list of integer 'destinations'."
     return True, None
 
@@ -157,9 +168,12 @@ def apply_hotswap_neo4j(driver, edges):
         tx = session.begin_transaction()
         tx.run("MATCH (e:Hyperedge) DETACH DELETE e")
         for edge in edges:
-            src = int(edge["source"])
+            if "sources" in edge and edge["sources"] is not None:
+                sources = [int(s) for s in edge["sources"]]
+            else:
+                sources = [int(edge["source"])]
             dests = [int(d) for d in edge["destinations"]]
-            is_fb = any(d <= src for d in dests)
+            is_fb = any(d <= s for s in sources for d in dests)
             init_status = "ACTIVE" if is_fb else "IDLE"
             is_blocking = bool(edge.get("is_blocking", True))
             tx.run(
@@ -171,11 +185,12 @@ def apply_hotswap_neo4j(driver, edges):
                 is_blocking=is_blocking,
                 is_feedback=is_fb,
             )
-            tx.run(
-                "MATCH (s:ServiceNode {id: $src}), (e:Hyperedge {id: $eid}) CREATE (s)-[:OUTFLOW]->(e)",
-                src=src,
-                eid=int(edge["id"]),
-            )
+            for src in sources:
+                tx.run(
+                    "MATCH (s:ServiceNode {id: $src}), (e:Hyperedge {id: $eid}) CREATE (s)-[:OUTFLOW]->(e)",
+                    src=src,
+                    eid=int(edge["id"]),
+                )
             for d in dests:
                 tx.run(
                     "MATCH (e:Hyperedge {id: $eid}), (dst:ServiceNode {id: $dst}) CREATE (e)-[:INFLOW]->(dst)",
@@ -287,7 +302,9 @@ def get_provenance_neo4j(driver):
         )]
         edges = [dict(r) for r in session.run(
             "MATCH (s:ServiceNode)-[:OUTFLOW]->(e:Hyperedge)-[:INFLOW]->(d:ServiceNode) "
-            "RETURN e.id AS id, e.label AS label, e.is_blocking AS is_blocking, s.id AS source, collect(d.id) AS destinations ORDER BY e.id"
+            "RETURN e.id AS id, e.label AS label, e.is_blocking AS is_blocking, "
+            "collect(DISTINCT s.id) AS sources, min(s.id) AS source, "
+            "collect(DISTINCT d.id) AS destinations ORDER BY e.id"
         )]
         records = [dict(r) for r in session.run(
             "MATCH (r:ExecutionRecord) "
@@ -326,12 +343,14 @@ def make_handler(driver, api_token=None):
             elif self.path == "/topology":
                 with driver.session() as session:
                     nodes = [dict(r) for r in session.run(
-                        "MATCH (n:ServiceNode) RETURN n.id AS id, n.name AS name, n.status AS status, n.last_output AS last_output ORDER BY n.id"
+                        "MATCH (n:ServiceNode) RETURN n.id AS id, n.name AS name, "
+                        "coalesce(n.join_mode, 'ALL') AS join_mode, n.status AS status, n.last_output AS last_output ORDER BY n.id"
                     )]
                     edges = [dict(r) for r in session.run(
                         "MATCH (s:ServiceNode)-[:OUTFLOW]->(e:Hyperedge)-[:INFLOW]->(d:ServiceNode) "
                         "RETURN e.id AS id, e.label AS label, e.status AS status, e.is_blocking AS is_blocking, "
-                        "s.id AS source, collect(d.id) AS destinations ORDER BY e.id"
+                        "collect(DISTINCT s.id) AS sources, min(s.id) AS source, "
+                        "collect(DISTINCT d.id) AS destinations ORDER BY e.id"
                     )]
                 self._send_json(200, {"nodes": nodes, "edges": edges})
             else:

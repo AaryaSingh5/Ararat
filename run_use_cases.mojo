@@ -385,6 +385,27 @@ def run_carbon_eo_use_case() raises:
     print("   [EO Workflow] Compute carbon emission rate under " + policy + ": " + String(total_carbon) + " gCO2e/h")
 
 
+def run_multisource_use_case() raises:
+    """
+    Demonstrates Use Case 4 (General Many-to-Many Multi-Source Directed Hypergraphs
+    and Disjunctive Cohort Failover): loads workflows/multisource_fusion.yaml via
+    WorkflowParser, verifies multi-source tail lists (|T|=2, |D|=2) and join_mode=ANY,
+    and runs an in-memory multi-cohort signal propagation pass.
+    """
+    print("\n=== Multi-Source Directed Hypergraph Use Case (H = (T, D)) ===")
+    var parser = WorkflowParser()
+    var yaml_path = String("workflows/multisource_fusion.yaml")
+    var nodes = parser.load_nodes_from_yaml(yaml_path)
+    var edges = parser.load_edges_from_yaml(yaml_path)
+    print("   [Multi-Source DHG] Loaded " + String(len(nodes)) + " nodes, " + String(len(edges)) + " many-to-many hyperedges")
+    for ei in range(len(edges)):
+        var ed = edges[ei].copy()
+        ed.display()
+    var orchestrator = AraratOrchestrator()
+    orchestrator.initialize_workflow(nodes, edges)
+    orchestrator.orchestrate_pass()
+
+
 def main() raises:
     print("\n=== 1. Programmatic Simulation (API) ===")
     run_neuromodulation_sim()
@@ -395,4 +416,5 @@ def main() raises:
     print("\n=== 4. Neo4j-Native Simulation ===")
     run_neo4j_sim()
     run_carbon_eo_use_case()
+    run_multisource_use_case()
     run_evaluation_sim()

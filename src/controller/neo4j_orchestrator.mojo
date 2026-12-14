@@ -13,10 +13,13 @@ from src.core.service import Service
 def _is_feedback_edge(edge: Hyperedge) -> Bool:
     """
     Returns True if a hyperedge closes a cycle by targeting any node with id <= source_id.
+    Supports both single-source and multi-source (|T| >= 1) directed hyperedges.
     """
-    for j in range(len(edge.destination_ids)):
-        if edge.destination_ids[j] <= edge.source_id:
-            return True
+    for i in range(len(edge.source_ids)):
+        var src_id = edge.source_ids[i]
+        for j in range(len(edge.destination_ids)):
+            if edge.destination_ids[j] <= src_id:
+                return True
     return False
 
 
@@ -78,7 +81,7 @@ struct Neo4jOrchestrator:
 
         var create_node_q = (
             "CREATE (:ServiceNode {id: $id, name: $name, platform: $platform, "
-            "image: $image, status: 'PENDING', last_output: ''})"
+            "image: $image, join_mode: $join_mode, status: 'PENDING', last_output: ''})"
         )
         for i in range(len(nodes)):
             var node = nodes[i].copy()
@@ -87,6 +90,7 @@ struct Neo4jOrchestrator:
             params["name"] = node.name
             params["platform"] = node.platform
             params["image"] = node.image
+            params["join_mode"] = node.join_mode
             session.run(create_node_q, params)
 
         var create_edge_q = (
@@ -113,10 +117,11 @@ struct Neo4jOrchestrator:
             eparams["is_feedback"] = is_fb
             session.run(create_edge_q, eparams)
 
-            var oparams = Python.dict()
-            oparams["src"] = edge.source_id
-            oparams["eid"] = edge.id
-            session.run(link_out_q, oparams)
+            for si in range(len(edge.source_ids)):
+                var oparams = Python.dict()
+                oparams["src"] = edge.source_ids[si]
+                oparams["eid"] = edge.id
+                session.run(link_out_q, oparams)
 
             for j in range(len(edge.destination_ids)):
                 var iparams = Python.dict()
@@ -277,10 +282,11 @@ struct Neo4jOrchestrator:
             eparams["is_feedback"] = is_fb
             tx.run(create_edge_q, eparams)
 
-            var oparams = Python.dict()
-            oparams["src"] = edge.source_id
-            oparams["eid"] = edge.id
-            tx.run(link_out_q, oparams)
+            for si in range(len(edge.source_ids)):
+                var oparams = Python.dict()
+                oparams["src"] = edge.source_ids[si]
+                oparams["eid"] = edge.id
+                tx.run(link_out_q, oparams)
 
             for j in range(len(edge.destination_ids)):
                 var iparams = Python.dict()
@@ -317,7 +323,14 @@ struct Neo4jOrchestrator:
         var builtins = Python.import_module("builtins")
         var claim_query = (
             "MATCH (n:ServiceNode {status: 'PENDING'}) "
-            "WHERE NOT (n)<-[:INFLOW]-(:Hyperedge {status: 'IDLE'}) "
+            "WHERE ("
+            "  (coalesce(n.join_mode, 'ALL') = 'ALL' "
+            "   AND NOT (n)<-[:INFLOW]-(:Hyperedge {status: 'IDLE'})) "
+            "  OR "
+            "  (n.join_mode = 'ANY' "
+            "   AND (NOT (n)<-[:INFLOW]-(:Hyperedge) "
+            "        OR EXISTS { MATCH (n)<-[:INFLOW]-(:Hyperedge {status: 'ACTIVE'}) }))"
+            ") "
             "WITH collect(n)[0..$window] AS cands "
             "WITH cands, size(cands) AS sz "
             "WHERE sz > 0 "
@@ -341,7 +354,14 @@ struct Neo4jOrchestrator:
                 return records[0]
             var check_res = session.run(
                 "MATCH (n:ServiceNode {status: 'PENDING'}) "
-                "WHERE NOT (n)<-[:INFLOW]-(:Hyperedge {status: 'IDLE'}) "
+                "WHERE ("
+                "  (coalesce(n.join_mode, 'ALL') = 'ALL' "
+                "   AND NOT (n)<-[:INFLOW]-(:Hyperedge {status: 'IDLE'})) "
+                "  OR "
+                "  (n.join_mode = 'ANY' "
+                "   AND (NOT (n)<-[:INFLOW]-(:Hyperedge) "
+                "        OR EXISTS { MATCH (n)<-[:INFLOW]-(:Hyperedge {status: 'ACTIVE'}) }))"
+                ") "
                 "RETURN count(n) AS cnt"
             )
             var cnt_list = builtins.list(check_res)
@@ -417,7 +437,18 @@ struct Neo4jOrchestrator:
         var prune_query = (
             "MATCH (failed:ServiceNode {id: $failed_node_id}) "
             "MATCH path = (failed)-[:OUTFLOW|INFLOW*1..20]->(downstream:ServiceNode) "
-            "WHERE downstream <> failed AND NOT (downstream)-[:OUTFLOW|INFLOW*1..20]->(failed) "
+            "WHERE downstream <> failed "
+            "AND NOT (downstream)-[:OUTFLOW|INFLOW*1..20]->(failed) "
+            "AND NOT ("
+            "  coalesce(downstream.join_mode, 'ALL') = 'ANY' "
+            "  AND EXISTS {"
+            "    MATCH (alt:Hyperedge)-[:INFLOW]->(downstream) "
+            "    WHERE NOT EXISTS {"
+            "      MATCH (s:ServiceNode)-[:OUTFLOW]->(alt) "
+            "      WHERE s.status IN ['FAILED', 'BLOCKED'] OR s = failed"
+            "    }"
+            "  }"
+            ") "
             "SET downstream.status = 'BLOCKED' "
             "RETURN DISTINCT downstream.id AS id, downstream.name AS name"
         )
@@ -490,7 +521,16 @@ struct Neo4jOrchestrator:
             "MATCH (n:ServiceNode {id: $node_id}) "
             "SET n.status = 'COMPLETED', n.last_output = $output "
             "WITH n "
-            "MATCH (n)-[:OUTFLOW]->(edge:Hyperedge) "
+            "OPTIONAL MATCH (n)-[:OUTFLOW]->(edge:Hyperedge) "
+            "FOREACH (_ IN CASE WHEN edge IS NOT NULL THEN [1] ELSE [] END | "
+            "  SET edge._act_lock = $node_id REMOVE edge._act_lock"
+            ") "
+            "WITH edge "
+            "WHERE edge IS NOT NULL "
+            "  AND NOT EXISTS {"
+            "    MATCH (src:ServiceNode)-[:OUTFLOW]->(edge) "
+            "    WHERE src.status <> 'COMPLETED'"
+            "  } "
             "SET edge.status = 'ACTIVE', "
             "    edge.ack_status = CASE WHEN edge.is_blocking THEN 'CONFIRMED' ELSE 'ASYNC_EMITTED' END "
             "RETURN edge.id AS eid, edge.label AS label, edge.is_blocking AS is_blocking, "

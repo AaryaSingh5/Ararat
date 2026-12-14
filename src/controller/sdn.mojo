@@ -126,7 +126,7 @@ struct AraratOrchestrator:
         """
         for i in range(len(self.hyperedges)):
             var edge = self.hyperedges[i].copy()
-            if edge.source_id == source_id:
+            if edge.has_source(source_id):
                 if edge.is_blocking:
                     print("   [Sync Signal] Awaiting ACK confirmation from destinations of " + edge.label + "...")
                     edge.display()

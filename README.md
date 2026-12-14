@@ -97,6 +97,7 @@ Ararat/
 │   ├── run_policy_benchmarks.py       # Energy-, carbon-, & cost-aware policy + Pareto suite
 │   ├── run_fair_benchmarks.py         # Live Neo4j RO-Crate provenance & Bearer auth benchmark
 │   ├── run_usecase_carbon_eo.py       # Live Carbon-Aware & FAIR EO Fork-Join use case runner
+│   ├── run_usecase_multisource.py     # Live Multi-Source (|T|>1, |D|>1) DHG & cohort failover runner
 │   ├── bench_heuristic.mojo           # Compiled Mojo placement, spillover, & policy benchmark
 │   ├── bench_eo_placement.mojo        # Compiled Mojo multi-policy placement for 6-service EO DAG/DHG
 │   ├── northbound_api.py              # Northbound HTTP API (topology, hot-swap, policy, provenance)
@@ -113,6 +114,7 @@ Ararat/
 │   ├── feature_extractor.py         # LFP gamma-band biomarker extractor
 │   ├── stimulator.py                # Pulse delivery agent
 │   ├── eo_agents/                   # Carbon-Aware EO data-plane agents (ingest, cloud_mask, ndvi, archive, fusion, calibrate)
+│   ├── multisource_agents/          # Multi-source hazard fusion & alert agents (sensor.py, fusion_alert.py)
 │   └── neuromod-pm/                 # Dockerized neural plant model (python:3.12-slim + plant_model.py)
 ├── workflows/          # YAML-based DHG workflow definitions
 ├── docs/               # Tutorial (docs/Tutorial.md) and User Guide (docs/USER-GUIDE.md)
@@ -148,8 +150,9 @@ bash setup.sh
    python3 scripts/run_policy_benchmarks.py
    python3 scripts/run_fair_benchmarks.py
    python3 scripts/run_usecase_carbon_eo.py
+   python3 scripts/run_usecase_multisource.py
    ```
-   These capture environment metadata and execute the full live benchmark suites, outputting `scripts/benchmark_results.json`, `scripts/continuum_results.json`, `scripts/continuum_live_results.json`, `scripts/resilience_results.json`, `scripts/policy_results.json`, `scripts/fair_results.json`, `scripts/usecase_eo_results.json`, and `scripts/evaluation_metrics.csv`.
+   These capture environment metadata and execute the full live benchmark suites, outputting `scripts/benchmark_results.json`, `scripts/continuum_results.json`, `scripts/continuum_live_results.json`, `scripts/resilience_results.json`, `scripts/policy_results.json`, `scripts/fair_results.json`, `scripts/usecase_eo_results.json`, `scripts/usecase_multisource_results.json`, and `scripts/evaluation_metrics.csv`.
 
 2. Regenerate the evaluation figures:
    ```bash

@@ -70,6 +70,8 @@ Ararat workflows are authored declaratively as **YAML 1.2** files stored under `
    - Node and hyperedge `id` values must be unique numeric integers.
    - `platform` must be one of `local`, `docker`, `singularity`, or empty.
    - `image` strings are screened against shell metacharacters (`;`, `&`, `|`, `` ` ``, `$`, `(`, `)`, `<`, `>`, `\n`, `\r`) and executed via `shell=False` argument vectors.
+   - `join_mode` (optional on nodes, defaults to `ALL`): set `ALL` for strict AND-join across incoming hyperedges, or `ANY` for disjunctive OR-of-AND cohort activation across multi-source hyperedges.
+   - `sources` vs. `source` on hyperedges: supply `source: <id>` for 1-to-many forward hyperedges or `sources: [<id1>, <id2>, ...]` for general many-to-many directed hyperedges ($H = (T, D)$, $|T| \ge 1, |D| \ge 1$).
    - `placement_policy` (optional, defaults to `LATENCY_FIRST`) is persisted into Neo4j (`:ControlPolicy`) when initializing the workflow.
 
 3. **Run your custom workflow via the CLI:**
@@ -88,6 +90,7 @@ Ararat workflows are authored declaratively as **YAML 1.2** files stored under `
 | `workflows/neuromodulation.yaml` | Closed-loop 4-node neuromodulation workflow with synchronous hyperedges |
 | `workflows/dynamic_update.yaml` | Hot-swap update converting the neural recording edge to asynchronous (`is_blocking: 0`) |
 | `workflows/carbon_aware_eo.yaml` | 6-node Fork-Join, Async, and Cyclic Earth-Observation workflow declaring `placement_policy: CARBON_AWARE` |
+| `workflows/multisource_fusion.yaml` | 6-node general many-to-many DHG (`sources: [0, 1]` and `[2, 3]` -> `[4, 5]`) with `join_mode: ANY` cohort failover |
 
 ### Node Definitions in `neuromodulation.yaml`
 

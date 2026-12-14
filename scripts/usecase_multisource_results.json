@@ -1,0 +1,100 @@
+{
+  "workflow": "workflows/multisource_fusion.yaml",
+  "tail_barrier": {
+    "trials": 10,
+    "premature_unlocks": 0,
+    "simultaneous_head_unlocks": 10,
+    "final_tail_activation_ms": {
+      "n": 10,
+      "mean_ms": 8.994,
+      "sd_ms": 2.0386,
+      "ci95_ms": 1.2635,
+      "p95_ms": 13.1349
+    }
+  },
+  "concurrent_4worker_execution": {
+    "runs": 5,
+    "tasks_per_run": 6,
+    "total_completions": 30,
+    "duplicate_claims": 0,
+    "barrier_violations": 0,
+    "provenance_records": 30,
+    "cycle_latency_ms": {
+      "n": 5,
+      "mean_ms": 456.1585,
+      "sd_ms": 177.1679,
+      "ci95_ms": 155.2945,
+      "p95_ms": 767.8665
+    }
+  },
+  "disjunctive_failover": {
+    "trials": 10,
+    "zero_false_blocks": 10,
+    "backup_cohort_completions": 10,
+    "failover_recovery_ms": {
+      "n": 10,
+      "mean_ms": 888.9427,
+      "sd_ms": 133.4286,
+      "ci95_ms": 82.6999,
+      "p95_ms": 1139.6993
+    },
+    "rocrate_bytes": 4842,
+    "multisource_edge_count": 2
+  },
+  "dual_cohort_isolation": {
+    "trials": 10,
+    "both_heads_blocked": 10,
+    "false_leaks": 0
+  },
+  "tail_arity_scaling": [
+    {
+      "n": 30,
+      "mean_ms": 3.8373,
+      "sd_ms": 1.214,
+      "ci95_ms": 0.4344,
+      "p95_ms": 5.6046,
+      "tail_arity": 1
+    },
+    {
+      "n": 30,
+      "mean_ms": 3.4198,
+      "sd_ms": 0.4716,
+      "ci95_ms": 0.1688,
+      "p95_ms": 4.2643,
+      "tail_arity": 2
+    },
+    {
+      "n": 30,
+      "mean_ms": 3.4834,
+      "sd_ms": 1.2105,
+      "ci95_ms": 0.4332,
+      "p95_ms": 6.1433,
+      "tail_arity": 4
+    },
+    {
+      "n": 30,
+      "mean_ms": 3.2533,
+      "sd_ms": 0.8952,
+      "ci95_ms": 0.3203,
+      "p95_ms": 5.5646,
+      "tail_arity": 8
+    }
+  ],
+  "northbound_multisource_hotswap": {
+    "unauthorized_401": {
+      "n": 20,
+      "mean_ms": 0.4908,
+      "sd_ms": 0.0895,
+      "ci95_ms": 0.0392,
+      "p95_ms": 0.6646
+    },
+    "authenticated_200": {
+      "n": 20,
+      "mean_ms": 13.9722,
+      "sd_ms": 1.7369,
+      "ci95_ms": 0.7612,
+      "p95_ms": 17.0087
+    },
+    "topology_multisource_verified": true
+  }
+}

@@ -85,6 +85,10 @@ struct WorkflowParser:
             var name = String(y_node["name"])
             var platform = String(y_node.get("platform", ""))
             var image = String(y_node.get("image", ""))
+            var join_mode = String(y_node.get("join_mode", "ALL")).upper()
+
+            if join_mode != "ALL" and join_mode != "ANY":
+                raise Error("[Parser Error] Unsupported join_mode '" + join_mode + "' for node ID " + String(id_val))
             
             if platform != "" and platform != "local" and platform != "docker" and platform != "singularity":
                 raise Error("[Parser Error] Unsupported platform '" + platform + "' for node ID " + String(id_val))
@@ -93,7 +97,7 @@ struct WorkflowParser:
             
             print("   -> Node " + String(id_val) + ": " + name +
                   " [" + platform + "] " + image)
-            nodes.append(WorkflowNode(id_val, name, platform, image))
+            nodes.append(WorkflowNode(id_val, name, platform, image, join_mode))
             
         return nodes^
 
@@ -129,16 +133,25 @@ struct WorkflowParser:
         for i in range(len(yaml_edges)):
 
             var y_edge = yaml_edges[i]
-            if "id" not in y_edge or "label" not in y_edge or "source" not in y_edge or "destinations" not in y_edge:
-                raise Error("[Parser Error] Hyperedge at index " + String(i) + " is missing required fields (id, label, source, destinations)")
+            var has_sources = "sources" in y_edge and y_edge["sources"] is not None
+            var has_source = "source" in y_edge and y_edge["source"] is not None
+            if "id" not in y_edge or "label" not in y_edge or (not has_sources and not has_source) or "destinations" not in y_edge:
+                raise Error("[Parser Error] Hyperedge at index " + String(i) + " is missing required fields (id, label, source/sources, destinations)")
                 
             var id_val: Int
-            var source: Int
+            var source_ids = List[Int]()
             try:
                 id_val = atol(String(y_edge["id"]))
-                source = atol(String(y_edge["source"]))
+                if has_sources:
+                    var y_srcs = y_edge["sources"]
+                    if not builtins.isinstance(y_srcs, builtins.list) or len(y_srcs) == 0:
+                        raise Error("empty sources")
+                    for j in range(len(y_srcs)):
+                        source_ids.append(atol(String(y_srcs[j])))
+                else:
+                    source_ids.append(atol(String(y_edge["source"])))
             except:
-                raise Error("[Parser Error] Hyperedge ID and source must be numeric integers")
+                raise Error("[Parser Error] Hyperedge ID and source(s) must be numeric integers")
 
 
             for j in range(len(seen_edge_ids)):
@@ -161,8 +174,8 @@ struct WorkflowParser:
                 var dest: Int = atol(String(y_dests[j]))
                 dests.append(dest)
                 
-            print("   -> Hyperedge [" + label + "]: " + String(source) + " -> destinations")
-            edges.append(Hyperedge(id_val, label, source, dests, sync))
+            print("   -> Hyperedge [" + label + "]: " + String(len(source_ids)) + " source(s) -> " + String(len(dests)) + " destination(s)")
+            edges.append(Hyperedge(id_val, label, source_ids, dests, sync))
             
         return edges^
 
