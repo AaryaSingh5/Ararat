@@ -20,11 +20,11 @@ import numpy as np
 
 plt.rcParams.update({
     "font.family": "serif",
-    "font.size": 9.2,
-    "axes.labelsize": 9.2,
-    "axes.titlesize": 9.6,
-    "xtick.labelsize": 8.0,
-    "ytick.labelsize": 8.0,
+    "font.size": 9.4,
+    "axes.labelsize": 9.3,
+    "axes.titlesize": 9.7,
+    "xtick.labelsize": 8.2,
+    "ytick.labelsize": 8.2,
     "legend.fontsize": 6.6,
     "grid.alpha": 0.3,
     "grid.linestyle": "--",
@@ -57,7 +57,18 @@ def make_control_plane_figure(cont, res_data, out_dir):
     ws = res_data["weight_sensitivity"]
     http = res_data["northbound_http_api"]
 
-    fig, ((ax1, ax2, ax3), (ax4, ax5, ax6)) = plt.subplots(2, 3, figsize=(10.9, 5.75))
+    fig = plt.figure(figsize=(9.85, 5.20))
+    # Explicit asymmetric column spacing: tight left gap (0.068) vs. twin/cbar middle gap (0.105)
+    w_col = 0.250
+    h_row = 0.340
+    x_cols = [0.062, 0.380, 0.735]
+    y_rows = [0.600, 0.095]
+    ax1 = fig.add_axes([x_cols[0], y_rows[0], w_col, h_row])
+    ax2 = fig.add_axes([x_cols[1], y_rows[0], w_col, h_row])
+    ax3 = fig.add_axes([x_cols[2], y_rows[0], w_col, h_row])
+    ax4 = fig.add_axes([x_cols[0], y_rows[1], w_col, h_row])
+    ax5 = fig.add_axes([x_cols[1], y_rows[1], w_col, h_row])
+    ax6 = fig.add_axes([x_cols[2], y_rows[1], w_col, h_row])
 
     # (a) Multi-Hop DHG Graph-Size Scaling (10..250 nodes)
     n_nodes = np.array([r["nodes"] for r in dhg])
@@ -87,7 +98,7 @@ def make_control_plane_figure(cont, res_data, out_dir):
     ax1.set_ylim(0, max(19.0, max_y1 * 1.48))
     ax1.set_xticks([10, 50, 100, 150, 200, 250])
     ax1.set_xlabel("DHG Size ($|N|$ Service Nodes)")
-    ax1.set_ylabel("Mean Latency (ms)")
+    ax1.set_ylabel("Mean Latency (ms)", labelpad=2.0)
     ax1.set_title("(a) DHG Traversal & Hot-Swap (95% CI)")
     ax1.grid(True)
     ax1.legend(loc="upper right", ncol=2, fontsize=6.0, framealpha=0.95, columnspacing=0.6, handlelength=1.4)
@@ -99,7 +110,7 @@ def make_control_plane_figure(cont, res_data, out_dir):
     x_pos = np.arange(len(wins))
 
     ax2.bar(x_pos, tput, width=0.52, color="#1f77b4", alpha=0.85, label="Throughput (tasks/s)")
-    ax2.set_ylabel("Throughput (tasks/s)", color="#1f77b4")
+    ax2.set_ylabel("Throughput (tasks/s)", color="#1f77b4", labelpad=2.0)
     ax2.tick_params(axis="y", labelcolor="#1f77b4")
     ax2.set_ylim(0, float(np.max(tput)) * 1.42)
     ax2.set_xticks(x_pos)
@@ -111,7 +122,7 @@ def make_control_plane_figure(cont, res_data, out_dir):
     ax2_r = ax2.twinx()
     ax2_r.plot(x_pos, retries, color="#d62728", marker="o", markersize=4.2, linewidth=1.6,
                label="Recheck Retries")
-    ax2_r.set_ylabel("Recheck Retries", color="#d62728")
+    ax2_r.set_ylabel("Retries", color="#d62728", labelpad=2.0)
     ax2_r.tick_params(axis="y", labelcolor="#d62728")
     ax2_r.set_ylim(0, float(np.max(retries)) * 1.32)
 
@@ -144,9 +155,9 @@ def make_control_plane_figure(cont, res_data, out_dir):
     ax3.set_xticks(x3)
     ax3.set_xticklabels(tier_labels)
     ax3.set_xlabel("Injected Control-Plane RTT")
-    ax3.set_ylabel("Closed-Loop Cycle Time (ms)")
-    ax3.set_title("(c) Sync vs. Async Thin-Edge Loops (95% CI)")
-    ax3.set_ylim(0, float(np.max(sync_m + sync_ci)) * 1.24)
+    ax3.set_ylabel("Cycle Time (ms)", labelpad=2.0)
+    ax3.set_title("(c) Sync vs. Async Thin-Edge Loops")
+    ax3.set_ylim(0, float(np.max(sync_m + sync_ci)) * 1.28)
     ax3.grid(True, axis="y")
     ax3.legend(loc="upper left", fontsize=6.1, framealpha=0.95)
 
@@ -165,7 +176,7 @@ def make_control_plane_figure(cont, res_data, out_dir):
     ax4.set_xticks(streams)
     ax4.set_ylim(2e-4, 220.0)
     ax4.set_xlabel("Concurrent 30 kHz 4-Ch LFP Streams")
-    ax4.set_ylabel("Uplink Bandwidth (Mbps, log)")
+    ax4.set_ylabel("Uplink (Mbps, log)", labelpad=2.0)
     ax4.set_title("(d) Multi-Stream LFP Uplink Scaling")
     ax4.grid(True, which="both", axis="y")
     ax4.grid(True, axis="x")
@@ -182,8 +193,9 @@ def make_control_plane_figure(cont, res_data, out_dir):
             mat[i, j] = float(lookup[(lw, mw)]["mean_lat_ms"])
 
     im = ax5.imshow(mat, cmap="YlGnBu_r", aspect="auto", vmin=14.0, vmax=42.0)
-    cbar = fig.colorbar(im, ax=ax5, fraction=0.046, pad=0.03)
-    cbar.set_label("Mean Link Latency (ms)", fontsize=8.0)
+    cax = ax5.inset_axes([1.03, 0.0, 0.045, 1.0])
+    cbar = fig.colorbar(im, cax=cax)
+    cbar.set_label("Latency (ms)", fontsize=8.0, labelpad=2.0)
     cbar.ax.tick_params(labelsize=7.5)
 
     ax5.set_xticks(np.arange(len(mus)))
@@ -191,7 +203,7 @@ def make_control_plane_figure(cont, res_data, out_dir):
     ax5.set_yticks(np.arange(len(lambdas)))
     ax5.set_yticklabels([f"{l:g}" for l in lambdas])
     ax5.set_xlabel(r"Bandwidth Bonus Weight ($\mu$)")
-    ax5.set_ylabel(r"Latency Penalty Weight ($\lambda$)")
+    ax5.set_ylabel(r"Latency Weight ($\lambda$)", labelpad=2.0)
     ax5.set_title(r"(e) Placement Sensitivity ($\lambda, \mu$)")
 
     for i, lw in enumerate(lambdas):
@@ -231,15 +243,14 @@ def make_control_plane_figure(cont, res_data, out_dir):
 
     ax6.set_xticks(x6)
     ax6.set_xticklabels(labels, fontsize=7.6)
-    ax6.set_ylabel("End-to-End HTTP Latency (ms)")
+    ax6.set_ylabel("HTTP Latency (ms)", labelpad=2.0)
     ax6.set_title("(f) Northbound HTTP API Latency (N=50)")
     ax6.set_ylim(0, float(np.max(p95s)) * 1.28)
     ax6.grid(True, axis="y")
     ax6.legend(loc="upper left", fontsize=6.6, framealpha=0.95)
 
-    plt.tight_layout(pad=0.35, w_pad=1.05, h_pad=0.95)
     out_path = os.path.join(out_dir, "continuum_control_plane.pdf")
-    plt.savefig(out_path, bbox_inches="tight")
+    plt.savefig(out_path, bbox_inches="tight", pad_inches=0.04)
     plt.close(fig)
     copy_to_paper(out_path, "continuum_control_plane.pdf")
 
