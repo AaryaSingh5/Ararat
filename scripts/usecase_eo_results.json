@@ -1,0 +1,363 @@
+{
+  "workflow": "Carbon-Aware Federated Earth-Observation Analytics",
+  "yaml_default_policy": "CARBON_AWARE",
+  "mojo_policy_placement": {
+    "LATENCY_FIRST": {
+      "policy": "LATENCY_FIRST",
+      "total_services": 6,
+      "solve_us": 91.283,
+      "active_cities": 4,
+      "total_power_w": 889.22,
+      "total_carbon_g_hr": 248.36794,
+      "mean_grid_carbon_g_kwh": 254.5,
+      "total_cost_hr": 13.55,
+      "city_counts": {
+        "Paris": 2,
+        "Berlin": 1,
+        "Prague": 1,
+        "Frankfurt": 2
+      },
+      "placements": [
+        {
+          "service_id": 0,
+          "service_name": "Satellite Tile Ingest",
+          "node_id": 1,
+          "city": "Paris",
+          "grid_carbon_g_kwh": 50.0
+        },
+        {
+          "service_id": 1,
+          "service_name": "Cloud Masking Branch",
+          "node_id": 3,
+          "city": "Berlin",
+          "grid_carbon_g_kwh": 329.0
+        },
+        {
+          "service_id": 2,
+          "service_name": "Spectral NDVI Branch",
+          "node_id": 6,
+          "city": "Prague",
+          "grid_carbon_g_kwh": 440.0
+        },
+        {
+          "service_id": 3,
+          "service_name": "Metadata Archive",
+          "node_id": 11,
+          "city": "Frankfurt",
+          "grid_carbon_g_kwh": 329.0
+        },
+        {
+          "service_id": 4,
+          "service_name": "Multi-Band Fusion Join",
+          "node_id": 11,
+          "city": "Frankfurt",
+          "grid_carbon_g_kwh": 329.0
+        },
+        {
+          "service_id": 5,
+          "service_name": "Radiometric Calibration",
+          "node_id": 1,
+          "city": "Paris",
+          "grid_carbon_g_kwh": 50.0
+        }
+      ]
+    },
+    "ENERGY_AWARE": {
+      "policy": "ENERGY_AWARE",
+      "total_services": 6,
+      "solve_us": 49.14,
+      "active_cities": 2,
+      "total_power_w": 639.22,
+      "total_carbon_g_hr": 115.86188,
+      "mean_grid_carbon_g_kwh": 189.5,
+      "total_cost_hr": 13.750000000000002,
+      "city_counts": {
+        "Paris": 3,
+        "Berlin": 3
+      },
+      "placements": [
+        {
+          "service_id": 0,
+          "service_name": "Satellite Tile Ingest",
+          "node_id": 1,
+          "city": "Paris",
+          "grid_carbon_g_kwh": 50.0
+        },
+        {
+          "service_id": 1,
+          "service_name": "Cloud Masking Branch",
+          "node_id": 1,
+          "city": "Paris",
+          "grid_carbon_g_kwh": 50.0
+        },
+        {
+          "service_id": 2,
+          "service_name": "Spectral NDVI Branch",
+          "node_id": 1,
+          "city": "Paris",
+          "grid_carbon_g_kwh": 50.0
+        },
+        {
+          "service_id": 3,
+          "service_name": "Metadata Archive",
+          "node_id": 3,
+          "city": "Berlin",
+          "grid_carbon_g_kwh": 329.0
+        },
+        {
+          "service_id": 4,
+          "service_name": "Multi-Band Fusion Join",
+          "node_id": 3,
+          "city": "Berlin",
+          "grid_carbon_g_kwh": 329.0
+        },
+        {
+          "service_id": 5,
+          "service_name": "Radiometric Calibration",
+          "node_id": 3,
+          "city": "Berlin",
+          "grid_carbon_g_kwh": 329.0
+        }
+      ]
+    },
+    "CARBON_AWARE": {
+      "policy": "CARBON_AWARE",
+      "total_services": 6,
+      "solve_us": 40.55,
+      "active_cities": 2,
+      "total_power_w": 639.22,
+      "total_carbon_g_hr": 25.9466,
+      "mean_grid_carbon_g_kwh": 40.0,
+      "total_cost_hr": 15.150000000000002,
+      "city_counts": {
+        "Paris": 3,
+        "Zurich": 3
+      },
+      "placements": [
+        {
+          "service_id": 0,
+          "service_name": "Satellite Tile Ingest",
+          "node_id": 1,
+          "city": "Paris",
+          "grid_carbon_g_kwh": 50.0
+        },
+        {
+          "service_id": 1,
+          "service_name": "Cloud Masking Branch",
+          "node_id": 1,
+          "city": "Paris",
+          "grid_carbon_g_kwh": 50.0
+        },
+        {
+          "service_id": 2,
+          "service_name": "Spectral NDVI Branch",
+          "node_id": 1,
+          "city": "Paris",
+          "grid_carbon_g_kwh": 50.0
+        },
+        {
+          "service_id": 3,
+          "service_name": "Metadata Archive",
+          "node_id": 7,
+          "city": "Zurich",
+          "grid_carbon_g_kwh": 30.0
+        },
+        {
+          "service_id": 4,
+          "service_name": "Multi-Band Fusion Join",
+          "node_id": 7,
+          "city": "Zurich",
+          "grid_carbon_g_kwh": 30.0
+        },
+        {
+          "service_id": 5,
+          "service_name": "Radiometric Calibration",
+          "node_id": 7,
+          "city": "Zurich",
+          "grid_carbon_g_kwh": 30.0
+        }
+      ]
+    },
+    "COST_AWARE": {
+      "policy": "COST_AWARE",
+      "total_services": 6,
+      "solve_us": 42.033,
+      "active_cities": 2,
+      "total_power_w": 639.22,
+      "total_carbon_g_hr": 331.39664,
+      "mean_grid_carbon_g_kwh": 498.0,
+      "total_cost_hr": 7.3999999999999995,
+      "city_counts": {
+        "Prague": 4,
+        "Warsaw": 2
+      },
+      "placements": [
+        {
+          "service_id": 0,
+          "service_name": "Satellite Tile Ingest",
+          "node_id": 6,
+          "city": "Prague",
+          "grid_carbon_g_kwh": 440.0
+        },
+        {
+          "service_id": 1,
+          "service_name": "Cloud Masking Branch",
+          "node_id": 6,
+          "city": "Prague",
+          "grid_carbon_g_kwh": 440.0
+        },
+        {
+          "service_id": 2,
+          "service_name": "Spectral NDVI Branch",
+          "node_id": 5,
+          "city": "Warsaw",
+          "grid_carbon_g_kwh": 614.0
+        },
+        {
+          "service_id": 3,
+          "service_name": "Metadata Archive",
+          "node_id": 6,
+          "city": "Prague",
+          "grid_carbon_g_kwh": 440.0
+        },
+        {
+          "service_id": 4,
+          "service_name": "Multi-Band Fusion Join",
+          "node_id": 5,
+          "city": "Warsaw",
+          "grid_carbon_g_kwh": 614.0
+        },
+        {
+          "service_id": 5,
+          "service_name": "Radiometric Calibration",
+          "node_id": 6,
+          "city": "Prague",
+          "grid_carbon_g_kwh": 440.0
+        }
+      ]
+    },
+    "BALANCED_GREEN": {
+      "policy": "BALANCED_GREEN",
+      "total_services": 6,
+      "solve_us": 41.251,
+      "active_cities": 2,
+      "total_power_w": 639.22,
+      "total_carbon_g_hr": 42.4862,
+      "mean_grid_carbon_g_kwh": 67.5,
+      "total_cost_hr": 13.05,
+      "city_counts": {
+        "Paris": 3,
+        "Vienna": 3
+      },
+      "placements": [
+        {
+          "service_id": 0,
+          "service_name": "Satellite Tile Ingest",
+          "node_id": 1,
+          "city": "Paris",
+          "grid_carbon_g_kwh": 50.0
+        },
+        {
+          "service_id": 1,
+          "service_name": "Cloud Masking Branch",
+          "node_id": 1,
+          "city": "Paris",
+          "grid_carbon_g_kwh": 50.0
+        },
+        {
+          "service_id": 2,
+          "service_name": "Spectral NDVI Branch",
+          "node_id": 1,
+          "city": "Paris",
+          "grid_carbon_g_kwh": 50.0
+        },
+        {
+          "service_id": 3,
+          "service_name": "Metadata Archive",
+          "node_id": 4,
+          "city": "Vienna",
+          "grid_carbon_g_kwh": 85.0
+        },
+        {
+          "service_id": 4,
+          "service_name": "Multi-Band Fusion Join",
+          "node_id": 4,
+          "city": "Vienna",
+          "grid_carbon_g_kwh": 85.0
+        },
+        {
+          "service_id": 5,
+          "service_name": "Radiometric Calibration",
+          "node_id": 4,
+          "city": "Vienna",
+          "grid_carbon_g_kwh": 85.0
+        }
+      ]
+    }
+  },
+  "carbon_reduction_pct_vs_latency": 89.55,
+  "power_reduction_pct_vs_latency": 28.11,
+  "live_execution": {
+    "cycles": 6,
+    "workers": 4,
+    "total_completions": 36,
+    "duplicate_claims": 0,
+    "fanin_ordering_verified": 6,
+    "cycle_latencies_ms": [
+      {
+        "cycle": 1,
+        "elapsed_ms": 2164.353,
+        "nodes": 6
+      },
+      {
+        "cycle": 2,
+        "elapsed_ms": 1590.079,
+        "nodes": 6
+      },
+      {
+        "cycle": 3,
+        "elapsed_ms": 1485.944,
+        "nodes": 6
+      },
+      {
+        "cycle": 4,
+        "elapsed_ms": 1140.734,
+        "nodes": 6
+      },
+      {
+        "cycle": 5,
+        "elapsed_ms": 1636.972,
+        "nodes": 6
+      },
+      {
+        "cycle": 6,
+        "elapsed_ms": 1244.534,
+        "nodes": 6
+      }
+    ],
+    "cycle_mean_ms": 1543.769,
+    "cycle_std_ms": 360.91,
+    "cycle_median_ms": 1538.012,
+    "raw_tile_bytes": 32768,
+    "fused_payload_bytes": 96,
+    "tile_reduction_pct": 99.71
+  },
+  "mid_run_policy_switch": {
+    "unauthenticated_status": 401,
+    "unauthenticated_ms": 1.881,
+    "authenticated_status": 200,
+    "authenticated_ms": 43.967,
+    "active_policy_after": "CARBON_AWARE",
+    "mapped_to_rebind_ms": 62.112
+  },
+  "fair_rocrate_export": {
+    "http_status": 200,
+    "export_ms": 238.755,
+    "payload_bytes": 22590,
+    "graph_entity_count": 43,
+    "activity_count": 36,
+    "latency_first_activities": 18,
+    "carbon_aware_activities": 18,
+    "all_sha256_valid": true
+  }
+}

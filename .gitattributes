@@ -6,3 +6,5 @@ scripts/run_*_benchmarks.py linguist-detectable=false
 scripts/run_continuum_live_testbed.py linguist-detectable=false
 scripts/generate_*_plot*.py linguist-detectable=false
 scripts/generate_continuum_live_plot.py linguist-detectable=false
+scripts/eo_agents/** linguist-detectable=false
+scripts/run_usecase_carbon_eo.py linguist-detectable=false

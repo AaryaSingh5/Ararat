@@ -87,6 +87,7 @@ Ararat workflows are authored declaratively as **YAML 1.2** files stored under `
 | :--- | :--- |
 | `workflows/neuromodulation.yaml` | Closed-loop 4-node neuromodulation workflow with synchronous hyperedges |
 | `workflows/dynamic_update.yaml` | Hot-swap update converting the neural recording edge to asynchronous (`is_blocking: 0`) |
+| `workflows/carbon_aware_eo.yaml` | 6-node Fork-Join, Async, and Cyclic Earth-Observation workflow declaring `placement_policy: CARBON_AWARE` |
 
 ### Node Definitions in `neuromodulation.yaml`
 

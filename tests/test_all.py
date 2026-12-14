@@ -319,6 +319,50 @@ class TestNorthboundAndBandwidth(unittest.TestCase):
             self.assertEqual(fj["fanin_ordering_verified"], 10)
             self.assertEqual(fj["provenance_records"], 60)
 
+    def test_usecase_eo_results_invariants(self):
+        res_path = os.path.join("scripts", "usecase_eo_results.json")
+        if os.path.exists(res_path):
+            with open(res_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            pols = data["mojo_policy_placement"]
+            self.assertLess(pols["CARBON_AWARE"]["total_carbon_g_hr"], pols["LATENCY_FIRST"]["total_carbon_g_hr"])
+            self.assertLess(pols["ENERGY_AWARE"]["total_power_w"], pols["LATENCY_FIRST"]["total_power_w"])
+            self.assertLess(pols["COST_AWARE"]["total_cost_hr"], pols["LATENCY_FIRST"]["total_cost_hr"])
+            live = data["live_execution"]
+            self.assertEqual(live["total_completions"], 36)
+            self.assertEqual(live["duplicate_claims"], 0)
+            self.assertEqual(live["fanin_ordering_verified"], 6)
+            self.assertEqual(live["raw_tile_bytes"], 32768)
+            sw = data["mid_run_policy_switch"]
+            self.assertEqual(sw["unauthenticated_status"], 401)
+            self.assertEqual(sw["authenticated_status"], 200)
+            self.assertEqual(sw["active_policy_after"], "CARBON_AWARE")
+            fair = data["fair_rocrate_export"]
+            self.assertEqual(fair["activity_count"], 36)
+            self.assertEqual(fair["latency_first_activities"], 18)
+            self.assertEqual(fair["carbon_aware_activities"], 18)
+            self.assertTrue(fair["all_sha256_valid"])
+
+    @unittest.skipUnless(HAS_YAML, "pyyaml not installed in host Python")
+    def test_carbon_eo_yaml_and_agents(self):
+        with open(os.path.join("workflows", "carbon_aware_eo.yaml"), "r", encoding="utf-8") as f:
+            wf = yaml.safe_load(f)
+        self.assertEqual(wf["placement_policy"], "CARBON_AWARE")
+        self.assertEqual(len(wf["nodes"]), 6)
+        self.assertEqual(len(wf["edges"]), 6)
+        for agent_file in ("ingest.py", "cloud_mask.py", "ndvi.py", "archive.py", "fusion.py", "calibrate.py"):
+            res = subprocess.run(
+                [sys.executable, os.path.join("scripts", "eo_agents", agent_file)],
+                capture_output=True, text=True, check=True,
+            )
+            payload = json.loads(res.stdout)
+            self.assertIn("agent", payload)
+            if agent_file == "ingest.py":
+                self.assertEqual(payload["raw_bytes"], 32768)
+            elif agent_file == "fusion.py":
+                self.assertEqual(payload["payload_bytes"], 96)
+                self.assertGreater(payload["tile_reduction_pct"], 99.0)
+
     def test_bandwidth_reservation_math(self):
         # Mirrors BandwidthAllocator: required = bitrate * safety_factor
         available = 10000.0

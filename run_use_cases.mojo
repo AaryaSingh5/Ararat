@@ -347,6 +347,44 @@ def run_evaluation_sim() raises:
         print("      [Notice] Run `python3 scripts/run_benchmarks.py` with live Neo4j & PostgreSQL containers to measure concurrency scaling.")
 
 
+def run_carbon_eo_use_case() raises:
+    """
+    Demonstrates Use Case 3 (Carbon-Aware & FAIR Federated Earth-Observation Analytics):
+    loads workflows/carbon_aware_eo.yaml via WorkflowParser, compares LATENCY_FIRST vs
+    CARBON_AWARE placement across EuropeanCoreTopology, and reserves resources/bandwidth.
+    """
+    print("\n=== Carbon-Aware Federated Earth-Observation Use Case ===")
+    var parser = WorkflowParser()
+    var yaml_path = String("workflows/carbon_aware_eo.yaml")
+    var nodes = parser.load_nodes_from_yaml(yaml_path)
+    var edges = parser.load_edges_from_yaml(yaml_path)
+    var policy = parser.load_policy_from_yaml(yaml_path)
+    print("   [EO Workflow] Loaded " + String(len(nodes)) + " services, " + String(len(edges)) + " hyperedges, policy=" + policy)
+
+    var fg = FineGrainedHeuristic()
+    var bw_alloc = BandwidthAllocator()
+    var topo = EuropeanCoreTopology()
+    var net_nodes = topo.nodes.copy()
+    var net_links = topo.links.copy()
+
+    var total_carbon: Float64 = 0.0
+    for i in range(len(nodes)):
+        var svc = Service(nodes[i].id, nodes[i].name, 25.0, 256.0, 150.0)
+        var hid = fg.allocate_service_by_policy(net_nodes, net_links, svc, policy)
+        _ = reserve_resources(net_nodes, hid, svc)
+        for li in range(len(net_links)):
+            if net_links[li].source_id == hid and net_links[li].available_bandwidth >= svc.bandwidth_required:
+                _ = bw_alloc.allocate_bandwidth(net_links, hid, net_links[li].dest_id, svc.bandwidth_required)
+                break
+        if hid >= 0:
+            print("      -> EO Node " + String(nodes[i].id) + " (" + nodes[i].name + ") -> " + net_nodes[hid].node_type + " (" + String(net_nodes[hid].carbon_intensity) + " gCO2e/kWh)")
+
+    for ni in range(len(net_nodes)):
+        if net_nodes[ni].is_active():
+            total_carbon += net_nodes[ni].carbon_rate_g_per_hr()
+    print("   [EO Workflow] Compute carbon emission rate under " + policy + ": " + String(total_carbon) + " gCO2e/h")
+
+
 def main() raises:
     print("\n=== 1. Programmatic Simulation (API) ===")
     run_neuromodulation_sim()
@@ -356,4 +394,5 @@ def main() raises:
     run_hot_swap_sim()
     print("\n=== 4. Neo4j-Native Simulation ===")
     run_neo4j_sim()
+    run_carbon_eo_use_case()
     run_evaluation_sim()
