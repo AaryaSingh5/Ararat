@@ -108,6 +108,7 @@ Ararat/
 │   ├── generate_continuum_live_plot.py # Live failover, cgroup, & round-trip figure generator
 │   ├── generate_resilience_plot.py    # Placement sensitivity & HTTP API figure generator
 │   ├── generate_policy_plots.py       # Energy, carbon, & Pareto frontier figure generator
+│   ├── generate_fair_eo_plot.py       # FAIR provenance & EO Use Case 3 figure generator
 │   ├── bayesian_optimizer.py        # GP-UCB stimulation parameter optimizer
 │   ├── feature_extractor.py         # LFP gamma-band biomarker extractor
 │   ├── stimulator.py                # Pulse delivery agent
@@ -156,6 +157,7 @@ bash setup.sh
    pixi run python scripts/generate_continuum_live_plot.py
    pixi run python scripts/generate_resilience_plot.py
    pixi run python scripts/generate_policy_plots.py
+   pixi run python scripts/generate_fair_eo_plot.py
    ```
 
 ### Running Use Cases, CLI, and Tests
