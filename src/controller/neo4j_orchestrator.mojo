@@ -4,6 +4,10 @@ from src.infra.launcher import ServiceLauncher
 from src.infra.parser import WorkflowParser
 from src.core.workflow_node import WorkflowNode
 from src.core.hyperedge import Hyperedge
+from src.sim.topology import EuropeanCoreTopology
+from src.optimization.heuristics import FineGrainedHeuristic, reserve_resources
+from src.optimization.bandwidth_allocation import BandwidthAllocator
+from src.core.service import Service
 
 
 def _is_feedback_edge(edge: Hyperedge) -> Bool:
@@ -159,9 +163,77 @@ struct Neo4jOrchestrator:
         session.close()
         print("[Neo4j Orchestrator] Active placement policy set to: " + policy)
 
-    def initialize_workflow_from_yaml(self, yaml_path: String) raises:
+    def place_workflow_on_topology(self, nodes: List[WorkflowNode], policy: String = "LATENCY_FIRST") raises:
         """
-        Parses a YAML workflow definition and initializes nodes, hyperedges, and placement policy in Neo4j.
+        Materializes the physical EuropeanCoreTopology (:NetworkNode and :LINK) in Neo4j,
+        evaluates FineGrainedHeuristic under the active placement policy, reserves compute
+        and outgoing link bandwidth capacities, and persists :MAPPED_TO bindings.
+        """
+        self.ensure_indexes()
+        var topo = EuropeanCoreTopology()
+        var fg = FineGrainedHeuristic()
+        var bw_alloc = BandwidthAllocator()
+
+        var session = self.driver.session()
+        session.run("MATCH (n:NetworkNode) DETACH DELETE n")
+        var node_q = (
+            "CREATE (:NetworkNode {id: $id, name: $name, cpu_capacity: $cpu_cap, "
+            "memory_capacity: $mem_cap, available_cpu: $cpu_avail, available_memory: $mem_avail, "
+            "node_type: $type})"
+        )
+        for i in range(len(topo.nodes)):
+            var net_node = topo.nodes[i].copy()
+            var p = Python.dict()
+            p["id"] = net_node.id
+            p["name"] = net_node.node_type
+            p["cpu_cap"] = net_node.cpu_capacity
+            p["mem_cap"] = net_node.memory_capacity
+            p["cpu_avail"] = net_node.available_cpu
+            p["mem_avail"] = net_node.available_memory
+            p["type"] = "EDGE"
+            session.run(node_q, p)
+
+        var link_q = (
+            "MATCH (src:NetworkNode {id: $src}), (dst:NetworkNode {id: $dst}) "
+            "CREATE (src)-[:LINK {bandwidth: $bw, latency: $lat}]->(dst)"
+        )
+        for i in range(len(topo.links)):
+            var lnk = topo.links[i].copy()
+            var lp = Python.dict()
+            lp["src"] = lnk.source_id
+            lp["dst"] = lnk.dest_id
+            lp["bw"] = lnk.bandwidth
+            lp["lat"] = lnk.latency
+            session.run(link_q, lp)
+
+        var mapped_cnt: Int = 0
+        for i in range(len(nodes)):
+            var wn = nodes[i].copy()
+            var svc = Service(wn.id, wn.name, 15.0, 128.0, 100.0)
+            var host_id = fg.allocate_service_by_policy(topo.nodes, topo.links, svc, policy)
+            if host_id != -1:
+                _ = reserve_resources(topo.nodes, host_id, svc)
+                var req_bw = bw_alloc.calculate_required_bandwidth(svc.bandwidth_required, 1.1)
+                for li in range(len(topo.links)):
+                    if topo.links[li].source_id == host_id:
+                        if bw_alloc.allocate_bandwidth(topo.links, host_id, topo.links[li].dest_id, req_bw):
+                            break
+                var mp = Python.dict()
+                mp["sid"] = wn.id
+                mp["nid"] = host_id
+                session.run(
+                    "MATCH (s:ServiceNode {id: $sid}), (n:NetworkNode {id: $nid}) CREATE (s)-[:MAPPED_TO]->(n)",
+                    mp,
+                )
+                mapped_cnt += 1
+
+        session.close()
+        print("[Neo4j Orchestrator] Placed " + String(mapped_cnt) + " ServiceNodes onto physical topology (policy=" + policy + ").")
+
+    def initialize_workflow_from_yaml(self, yaml_path: String, place_topology: Bool = False) raises:
+        """
+        Parses a YAML workflow definition and initializes nodes, hyperedges, and placement policy in Neo4j,
+        optionally materializing physical :NetworkNode placement (:MAPPED_TO) bindings.
         """
         var parser = WorkflowParser()
         var nodes = parser.load_nodes_from_yaml(yaml_path)
@@ -169,6 +241,8 @@ struct Neo4jOrchestrator:
         var policy = parser.load_policy_from_yaml(yaml_path)
         self.initialize_workflow(nodes, edges)
         self.set_active_policy(policy)
+        if place_topology:
+            self.place_workflow_on_topology(nodes, policy)
         _ = self.check_cycles()
 
     def hot_swap_topology(self, new_edges: List[Hyperedge]) raises:

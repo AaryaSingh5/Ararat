@@ -5,7 +5,7 @@ from src.controller.neo4j_orchestrator import Neo4jOrchestrator
 from src.infra.parser import WorkflowParser
 
 
-def run_workflow(yaml_path: String, iterations: Int = 5, backend: String = "memory") raises:
+def run_workflow(yaml_path: String, iterations: Int = 5, backend: String = "memory", place_topology: Bool = False) raises:
     """
     Utility function to load and execute a user-developed workflow safely.
     Supports both the in-memory orchestrator ('memory') and the Neo4j graph state machine ('neo4j').
@@ -27,7 +27,7 @@ def run_workflow(yaml_path: String, iterations: Int = 5, backend: String = "memo
         if password == "":
             raise Error("[Configuration Error] NEO4J_PASSWORD environment variable must be set for neo4j backend.")
         var neo = Neo4jOrchestrator(uri, user, password)
-        neo.initialize_workflow_from_yaml(yaml_path)
+        neo.initialize_workflow_from_yaml(yaml_path, place_topology)
         for _ in range(iterations):
             if not neo.run_orchestration_loop("cli-worker"):
                 break
@@ -51,15 +51,16 @@ def main() raises:
         print(" Ararat Software-Defined Workflow Framework")
         print("====================================================")
         print("Usage:")
-        print("  pixi run mojo main.mojo <workflow_yaml_path> [--iterations <N>] [--backend memory|neo4j]")
+        print("  pixi run mojo main.mojo <workflow_yaml_path> [--iterations <N>] [--backend memory|neo4j] [--place]")
         print("\nExample:")
-        print("  pixi run mojo main.mojo workflows/neuromodulation.yaml --iterations 5 --backend neo4j")
+        print("  pixi run mojo main.mojo workflows/neuromodulation.yaml --iterations 5 --backend neo4j --place")
         print("====================================================")
         return
 
     var yaml_path = args[1]
     var iterations = 5
     var backend = String("memory")
+    var place_topology = False
 
     var idx = 2
     while idx < len(args):
@@ -72,7 +73,10 @@ def main() raises:
         elif args[idx] == "--backend" and idx + 1 < len(args):
             backend = args[idx + 1]
             idx += 2
+        elif args[idx] == "--place":
+            place_topology = True
+            idx += 1
         else:
             idx += 1
 
-    run_workflow(yaml_path, iterations, backend)
+    run_workflow(yaml_path, iterations, backend, place_topology)

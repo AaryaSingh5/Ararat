@@ -5,6 +5,7 @@ type: software
 authors:
   - family-names: Kathiravelu
     given-names: Pradeeban
+    orcid: "https://orcid.org/0000-0002-0335-0458"
     email: pkathiravelu@alaska.edu
     affiliation: "University of Alaska Anchorage"
   - family-names: Singh
@@ -13,6 +14,7 @@ authors:
     affiliation: "Indian Institute of Information Technology Guwahati"
   - family-names: Galinac Grbac
     given-names: Tihana
+    orcid: "https://orcid.org/0000-0002-4351-4082"
     email: tgalinac@unipu.hr
     affiliation: "Juraj Dobrila University of Pula"
 repository-code: "https://github.com/kathiravelulab/ararat"

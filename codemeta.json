@@ -17,6 +17,7 @@
   "author": [
     {
       "@type": "Person",
+      "@id": "https://orcid.org/0000-0002-0335-0458",
       "givenName": "Pradeeban",
       "familyName": "Kathiravelu",
       "email": "pkathiravelu@alaska.edu",
@@ -37,6 +38,7 @@
     },
     {
       "@type": "Person",
+      "@id": "https://orcid.org/0000-0002-4351-4082",
       "givenName": "Tihana",
       "familyName": "Galinac Grbac",
       "email": "tgalinac@unipu.hr",

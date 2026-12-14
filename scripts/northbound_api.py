@@ -257,7 +257,7 @@ def build_rocrate_provenance(nodes, edges, records, policy_info, workflow_name="
         "@id": wf_id,
         "@type": ["File", "SoftwareSourceCode", "ComputationalWorkflow", "prov:Plan"],
         "name": workflow_name,
-        "programmingLanguage": {"@id": "https://docs.modular.com/mojo/"},
+        "programmingLanguage": {"@id": "https://mojolang.org/docs/"},
         "sha256": workflow_sha256 or hashlib.sha256(
             json.dumps({"nodes": nodes, "edges": edges}, sort_keys=True, default=str).encode("utf-8")
         ).hexdigest(),

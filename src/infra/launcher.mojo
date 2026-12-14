@@ -4,7 +4,7 @@ struct ServiceLauncher:
     """
     Infrastructure Layer: Handles the execution of external service instances.
     Enables Ararat to orchestrate Docker, Singularity, and Local processes.
-    As specified in NEXUS Section I.E: 'supports services running across multiple execution environments'.
+    Supports services running across heterogeneous compute continuum execution environments.
     """
     
     def __init__(out self):

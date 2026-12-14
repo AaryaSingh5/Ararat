@@ -264,9 +264,8 @@ class TestNorthboundAndBandwidth(unittest.TestCase):
         crate = build_rocrate_provenance(nodes, edges, records, {"policy": "ENERGY_AWARE"})
         self.assertEqual(crate["@context"][0], "https://w3id.org/ro/crate/1.1/context")
         ids = {e["@id"]: e for e in crate["@graph"]}
-        self.assertIn("ro-crate-metadata.json", ids)
-        self.assertIn("./", ids)
-        self.assertIn("#workflow-ararat", ids)
+        self.assertEqual(ids["ro-crate-metadata.json"]["@type"], "CreativeWork")
+        self.assertEqual(ids["#workflow-ararat"]["programmingLanguage"]["@id"], "https://mojolang.org/docs/")
         self.assertEqual(ids["#workflow-ararat"]["ararat:placementPolicy"], "ENERGY_AWARE")
         actions = [e for e in crate["@graph"] if "CreateAction" in e.get("@type", [])]
         self.assertEqual(len(actions), 1)
@@ -279,11 +278,15 @@ class TestNorthboundAndBandwidth(unittest.TestCase):
             cff = yaml.safe_load(f)
         self.assertEqual(cff["cff-version"], "1.2.0")
         self.assertEqual(len(cff["authors"]), 3)
+        self.assertEqual(cff["authors"][0]["orcid"], "https://orcid.org/0000-0002-0335-0458")
+        self.assertEqual(cff["authors"][2]["orcid"], "https://orcid.org/0000-0002-4351-4082")
         self.assertTrue(os.path.exists("codemeta.json"))
         with open("codemeta.json", "r", encoding="utf-8") as f:
             cm = json.load(f)
         self.assertEqual(cm["@type"], "SoftwareSourceCode")
         self.assertIn("Mojo", cm["programmingLanguage"])
+        self.assertEqual(cm["author"][0]["@id"], "https://orcid.org/0000-0002-0335-0458")
+        self.assertEqual(cm["author"][2]["@id"], "https://orcid.org/0000-0002-4351-4082")
 
     def test_fair_results_invariants(self):
         res_path = os.path.join("scripts", "fair_results.json")
