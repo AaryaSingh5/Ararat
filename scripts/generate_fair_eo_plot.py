@@ -15,12 +15,12 @@ import numpy as np
 
 plt.rcParams.update({
     "font.family": "serif",
-    "font.size": 8.5,
-    "axes.labelsize": 8.5,
-    "axes.titlesize": 9.0,
-    "xtick.labelsize": 7.3,
-    "ytick.labelsize": 7.5,
-    "legend.fontsize": 6.8,
+    "font.size": 9.5,
+    "axes.labelsize": 9.5,
+    "axes.titlesize": 10.0,
+    "xtick.labelsize": 7.9,
+    "ytick.labelsize": 8.2,
+    "legend.fontsize": 7.4,
     "grid.alpha": 0.3,
     "grid.linestyle": "--",
 })
@@ -33,7 +33,7 @@ def main():
     with open(os.path.join(script_dir, "usecase_eo_results.json"), "r", encoding="utf-8") as f:
         eo = json.load(f)
 
-    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(11.7, 3.08))
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(10.5, 3.20))
 
     # (a) FAIR Provenance & Bearer-Token Auth Latencies (N=50)
     http = fair["http_provenance_and_auth"]
@@ -66,22 +66,22 @@ def main():
         fmt = f"{val:.1f}" if val >= 2.0 else f"{val:.2f}"
         ax1.text(
             bar.get_x() + bar.get_width() / 2 - 0.03, val + err + 1.0, fmt,
-            ha="center", va="bottom", fontsize=5.6, fontweight="bold"
+            ha="center", va="bottom", fontsize=6.4, fontweight="bold"
         )
     for bar, val in zip(b2, p95_a):
         fmt = f"{val:.1f}" if val >= 2.0 else f"{val:.2f}"
         ax1.text(
             bar.get_x() + bar.get_width() / 2 + 0.04, val + 1.0, fmt,
-            ha="center", va="bottom", fontsize=5.6
+            ha="center", va="bottom", fontsize=6.4
         )
     ax1.set_xticks(x_a)
-    ax1.set_xticklabels(labels_a, fontsize=6.7)
+    ax1.set_xticklabels(labels_a, fontsize=7.3)
     ax1.set_ylabel("Neo4j / HTTP Latency (ms)")
     ax1.set_title("(a) FAIR Provenance & Bearer Auth (N=50)")
-    ax1.set_ylim(0, 68)
+    ax1.set_ylim(0, 72)
     ax1.grid(axis="y", zorder=0)
     ax1.set_axisbelow(True)
-    ax1.legend(loc="upper left", fontsize=6.6, framealpha=0.95)
+    ax1.legend(loc="upper left", fontsize=7.2, framealpha=0.95)
 
     # (b) Use Case 3 EO Multi-Policy Carbon & Hourly Cost (6 Services, 155 CPU)
     pol_order = [
@@ -111,26 +111,26 @@ def main():
     )
     for bar, val in zip(c_bars, carbons_b):
         ax2.text(
-            bar.get_x() + bar.get_width() / 2 - 0.06, val + 7.0, f"{val:.1f}",
-            ha="center", va="bottom", fontsize=5.6, fontweight="bold", color="#1b5e20"
+            bar.get_x() + bar.get_width() / 2 - 0.07, val + 7.0, f"{val:.1f}",
+            ha="center", va="bottom", fontsize=6.2, fontweight="bold", color="#1b5e20"
         )
     for bar, val in zip(k_bars, costs_b):
         ax2_r.text(
-            bar.get_x() + bar.get_width() / 2 + 0.06, val + 0.35, f"${val:.2f}",
-            ha="center", va="bottom", fontsize=5.6, color="#1f3b70"
+            bar.get_x() + bar.get_width() / 2 + 0.07, val + 0.35, f"${val:.2f}",
+            ha="center", va="bottom", fontsize=6.2, color="#1f3b70"
         )
     ax2.set_xticks(x_b)
-    ax2.set_xticklabels(labels_b, fontsize=6.7)
+    ax2.set_xticklabels(labels_b, fontsize=7.3)
     ax2.set_ylabel("Carbon Emissions (gCO2e/h)", color="#1b5e20")
     ax2_r.set_ylabel("Hourly Cost ($/h)", color="#1f3b70")
     ax2.tick_params(axis="y", colors="#1b5e20")
     ax2_r.tick_params(axis="y", colors="#1f3b70")
     ax2.set_title("(b) EO Multi-Policy Carbon & Cost (6 Svc)")
-    ax2.set_ylim(0, 445)
-    ax2_r.set_ylim(0, 22.5)
+    ax2.set_ylim(0, 465)
+    ax2_r.set_ylim(0, 23.5)
     ax2.grid(axis="y", zorder=0)
     ax2.set_axisbelow(True)
-    ax2.legend([c_bars, k_bars], ["Carbon (gCO2e/h)", "Hourly Cost ($/h)"], loc="upper left", fontsize=6.3, framealpha=0.95)
+    ax2.legend([c_bars, k_bars], ["Carbon (gCO2e/h)", "Hourly Cost ($/h)"], loc="upper left", fontsize=6.9, framealpha=0.95)
 
     # (c) Live 6-Cycle Fork-Join EO Trace Across Mid-Run POST /policy Switch
     cyc_list = eo["live_execution"]["cycle_latencies_ms"]
@@ -168,18 +168,18 @@ def main():
     ax3_r.set_ylim(0, 350)
 
     ax3_r.text(2.0, 304, "LATENCY_FIRST\n(18/18 RO-Crate)", ha="center", va="center",
-               fontsize=6.3, fontweight="bold", color="#2f4b7c")
+               fontsize=7.0, fontweight="bold", color="#2f4b7c")
     ax3_r.text(5.0, 304, "CARBON_AWARE\n(-89.6% CO2)", ha="center", va="center",
-               fontsize=6.3, fontweight="bold", color="#1b5e20")
+               fontsize=7.0, fontweight="bold", color="#1b5e20")
     ax3_r.text(3.62, 232, "POST /policy\n401->200", ha="left", va="center",
-               fontsize=5.9, fontweight="bold", color="#d95f02",
+               fontsize=6.5, fontweight="bold", color="#d95f02",
                bbox={"boxstyle": "round,pad=0.2", "fc": "white", "ec": "#d95f02", "alpha": 0.92})
 
     lines = l1 + l2
     labels = [l.get_label() for l in lines]
-    ax3.legend(lines, labels, loc="lower right", bbox_to_anchor=(0.985, 0.14), fontsize=5.8, framealpha=0.95)
+    ax3.legend(lines, labels, loc="lower right", bbox_to_anchor=(0.985, 0.13), fontsize=6.5, framealpha=0.95)
 
-    plt.tight_layout()
+    plt.tight_layout(pad=0.25, w_pad=0.45)
     out_path = os.path.join(script_dir, "fair_eo_usecase.pdf")
     fig.savefig(out_path, bbox_inches="tight", dpi=300)
     paper_dir = os.path.abspath(os.path.join(script_dir, "..", "_paper"))

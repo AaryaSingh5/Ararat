@@ -15,12 +15,12 @@ import numpy as np
 
 plt.rcParams.update({
     "font.family": "serif",
-    "font.size": 8.5,
-    "axes.labelsize": 8.5,
-    "axes.titlesize": 9.2,
-    "xtick.labelsize": 7.5,
-    "ytick.labelsize": 7.5,
-    "legend.fontsize": 7,
+    "font.size": 9.5,
+    "axes.labelsize": 9.5,
+    "axes.titlesize": 10.0,
+    "xtick.labelsize": 8.0,
+    "ytick.labelsize": 8.2,
+    "legend.fontsize": 7.6,
     "grid.alpha": 0.3,
     "grid.linestyle": "--",
 })
@@ -45,7 +45,7 @@ def main():
     eu = data["european_carbon"]
     pareto = data["pareto_sweep"]
 
-    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(12.6, 3.45))
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(10.6, 3.30))
 
     # --- Panel (a): 3-Tier Compute Continuum (16 Tasks) ---
     labels_a = [SHORT_NAMES[r["policy"]] for r in s16]
@@ -57,10 +57,10 @@ def main():
     x_a = np.arange(len(s16))
     bars_a = ax1.bar(x_a, powers_a, width=0.58, color=colors_a, alpha=0.90)
     ax1.set_xticks(x_a)
-    ax1.set_xticklabels(labels_a, fontsize=7.0)
+    ax1.set_xticklabels(labels_a, fontsize=7.6)
     ax1.set_ylabel("Total Cluster Power (W)")
     ax1.set_title("(a) 3-Tier Continuum Consolidation (16 Tasks)")
-    ax1.set_ylim(0, max(powers_a) * 1.28)
+    ax1.set_ylim(0, max(powers_a) * 1.33)
     ax1.grid(True, axis="y")
 
     for i, b in enumerate(bars_a):
@@ -71,7 +71,7 @@ def main():
             textcoords="offset points",
             ha="center",
             va="bottom",
-            fontsize=6.4,
+            fontsize=7.0,
         )
 
     # --- Panel (b): EuropeanCoreTopology Carbon Emissions (20 Tasks) ---
@@ -84,10 +84,10 @@ def main():
     x_b = np.arange(len(eu))
     bars_b = ax2.bar(x_b, co2_b, width=0.56, color=colors_b, alpha=0.90)
     ax2.set_xticks(x_b)
-    ax2.set_xticklabels(labels_b, fontsize=7.2)
+    ax2.set_xticklabels(labels_b, fontsize=7.8)
     ax2.set_ylabel(r"Emission Rate ($\mathrm{gCO_2e/h}$)")
     ax2.set_title("(b) European Backbone Carbon (20 Tasks)")
-    ax2.set_ylim(0, max(co2_b) * 1.28)
+    ax2.set_ylim(0, max(co2_b) * 1.33)
     ax2.grid(True, axis="y")
 
     for i, b in enumerate(bars_b):
@@ -98,7 +98,7 @@ def main():
             textcoords="offset points",
             ha="center",
             va="bottom",
-            fontsize=6.4,
+            fontsize=7.0,
         )
 
     # --- Panel (c): Pareto Tradeoff (Power vs Hourly Cost across (eta_w, kappa_w)) ---
@@ -141,7 +141,7 @@ def main():
             xy=(row["total_cost_hr"], row["total_power_w"]),
             xytext=txt_xy,
             textcoords="data",
-            fontsize=6.8,
+            fontsize=7.5,
             fontweight="bold",
             color=col,
             ha="left" if not use_arrow else "center",
@@ -152,8 +152,8 @@ def main():
         ax3.annotate(lbl, **kw_ann)
 
     cbar = fig.colorbar(sc, ax=ax3, fraction=0.046, pad=0.03)
-    cbar.set_label("Active Hosts", fontsize=7.5)
-    cbar.ax.tick_params(labelsize=7.0)
+    cbar.set_label("Active Hosts", fontsize=8.4)
+    cbar.ax.tick_params(labelsize=7.8)
 
     ax3.set_xlabel("Total Hourly Cost (Cost Units/h)")
     ax3.set_ylabel("Total Cluster Power (W)")
@@ -161,9 +161,9 @@ def main():
     ax3.set_xlim(9.0, 20.5)
     ax3.set_ylim(140.0, 1660.0)
     ax3.grid(True)
-    ax3.legend(loc="upper right", fontsize=6.8, framealpha=0.95)
+    ax3.legend(loc="upper right", fontsize=7.4, framealpha=0.95)
 
-    plt.tight_layout()
+    plt.tight_layout(pad=0.25, w_pad=0.50)
     out_path = os.path.join(script_dir, "energy_cost_policies.pdf")
     plt.savefig(out_path, bbox_inches="tight")
     plt.close(fig)

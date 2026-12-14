@@ -15,12 +15,12 @@ import numpy as np
 
 plt.rcParams.update({
     "font.family": "serif",
-    "font.size": 8.5,
-    "axes.labelsize": 8.5,
-    "axes.titlesize": 9.0,
-    "xtick.labelsize": 7.5,
-    "ytick.labelsize": 7.5,
-    "legend.fontsize": 7.0,
+    "font.size": 9.5,
+    "axes.labelsize": 9.5,
+    "axes.titlesize": 10.0,
+    "xtick.labelsize": 8.0,
+    "ytick.labelsize": 8.2,
+    "legend.fontsize": 7.6,
     "grid.alpha": 0.3,
     "grid.linestyle": "--",
 })
@@ -35,7 +35,7 @@ def main():
     fo = data["tier_outage_failover"]
     cg = data["docker_cgroup_tiers"]
 
-    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(11.4, 3.05))
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(10.4, 3.15))
 
     # (a) Graph-Native Placement Round-Trip & Tier Outage Failover
     labels_a = [
@@ -70,14 +70,14 @@ def main():
             textcoords="offset points",
             ha="center",
             va="bottom",
-            fontsize=7.0,
+            fontsize=7.6,
             fontweight="bold",
         )
     ax1.set_xticks(xa)
-    ax1.set_xticklabels(labels_a, fontsize=7.0)
+    ax1.set_xticklabels(labels_a, fontsize=7.6)
     ax1.set_ylabel("Neo4j Control-Plane Latency (ms)")
     ax1.set_title("(a) Live Graph Read, Commit, & Failover")
-    ax1.set_ylim(0, max(m + c for m, c in zip(means_a, ci95_a)) * 1.24)
+    ax1.set_ylim(0, max(m + c for m, c in zip(means_a, ci95_a)) * 1.26)
     ax1.grid(True, axis="y")
 
     # (b) Live Cgroup-Capped Docker Execution Across Continuum Tiers
@@ -92,16 +92,16 @@ def main():
     ax2.bar(xb + w / 2, p95_b, width=w, color="#fdae6b", edgecolor="black", linewidth=0.5, label="p95 Latency")
     for i in range(len(tiers_b)):
         ax2.annotate(f"{means_b[i]:.0f}", xy=(xb[i] - w / 2, means_b[i] + ci95_b[i]),
-                     xytext=(0, 3), textcoords="offset points", ha="center", va="bottom", fontsize=6.8)
+                     xytext=(0, 3), textcoords="offset points", ha="center", va="bottom", fontsize=7.5)
         ax2.annotate(f"{p95_b[i]:.0f}", xy=(xb[i] + w / 2, p95_b[i]),
-                     xytext=(0, 3), textcoords="offset points", ha="center", va="bottom", fontsize=6.8)
+                     xytext=(0, 3), textcoords="offset points", ha="center", va="bottom", fontsize=7.5)
     ax2.set_xticks(xb)
-    ax2.set_xticklabels(labels_b, fontsize=7.2)
+    ax2.set_xticklabels(labels_b, fontsize=7.8)
     ax2.set_ylabel("Container Execution Wall Time (ms)")
     ax2.set_title("(b) Cgroup-Capped Container Execution")
-    ax2.set_ylim(0, max(p95_b) * 1.24)
+    ax2.set_ylim(0, max(p95_b) * 1.26)
     ax2.grid(True, axis="y")
-    ax2.legend(loc="upper right", fontsize=6.8, framealpha=0.95)
+    ax2.legend(loc="upper right", fontsize=7.4, framealpha=0.95)
 
     # (c) 12-Cycle Edge -> Fog -> Cloud Failover Timeline
     tl = fo["timeline"]
@@ -110,14 +110,14 @@ def main():
     execs = [r["cycle_exec_ms"] for r in tl]
 
     ax3_r = ax3.twinx()
-    l1 = ax3.step(cycles, lats, where="mid", color="#1b9e77", linewidth=2.2, label="Active Tier Link Lat. (ms)")
-    l2 = ax3_r.plot(cycles, execs, marker="o", markersize=4.0, color="#7570b3", linewidth=1.4, linestyle="-.", label="Closed-Loop Cycle Time (ms)")
+    l1 = ax3.step(cycles, lats, where="mid", color="#1b9e77", linewidth=2.3, label="Active Link Lat. (ms)")
+    l2 = ax3_r.plot(cycles, execs, marker="o", markersize=4.4, color="#7570b3", linewidth=1.6, linestyle="-.", label="Cycle Time (ms)")
 
-    ax3.axvline(4.5, color="#d95f02", linestyle="--", linewidth=1.2)
-    ax3.axvline(8.5, color="#d62728", linestyle="--", linewidth=1.2)
-    ax3.text(2.5, 58.0, "Edge", ha="center", fontsize=7.0, fontweight="bold", color="#1b9e77")
-    ax3.text(6.5, 58.0, "Fog", ha="center", fontsize=7.0, fontweight="bold", color="#d95f02")
-    ax3.text(10.5, 58.0, "Cloud", ha="center", fontsize=7.0, fontweight="bold", color="#d62728")
+    ax3.axvline(4.5, color="#d95f02", linestyle="--", linewidth=1.3)
+    ax3.axvline(8.5, color="#d62728", linestyle="--", linewidth=1.3)
+    ax3.text(2.5, 58.0, "Edge", ha="center", fontsize=8.2, fontweight="bold", color="#1b9e77")
+    ax3.text(6.5, 58.0, "Fog", ha="center", fontsize=8.2, fontweight="bold", color="#d95f02")
+    ax3.text(10.5, 58.0, "Cloud", ha="center", fontsize=8.2, fontweight="bold", color="#d62728")
 
     ax3.set_xticks(cycles)
     ax3.set_xlabel("Closed-Loop Workflow Cycle")
@@ -135,13 +135,13 @@ def main():
         labels,
         loc="center",
         bbox_to_anchor=(0.50, 0.58),
-        fontsize=4.9,
+        fontsize=6.2,
         handlelength=1.4,
         borderpad=0.35,
         framealpha=0.95,
     )
 
-    plt.tight_layout()
+    plt.tight_layout(pad=0.25, w_pad=0.45)
     out_path = os.path.join(script_dir, "continuum_live_testbed.pdf")
     plt.savefig(out_path, bbox_inches="tight")
     plt.close(fig)
