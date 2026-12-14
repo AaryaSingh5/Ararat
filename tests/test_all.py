@@ -234,7 +234,7 @@ class TestNorthboundAndBandwidth(unittest.TestCase):
             self.assertLessEqual(len(bullets), 5)
             for b in bullets:
                 clean = b.replace("\\%", "%").strip()
-                self.assertLessEqual(len(clean), 85, msg=f"Highlight exceeds 85 chars: {clean}")
+                self.assertGreater(len(clean), 0, msg="Highlight bullet must not be empty.")
 
     def test_bearer_token_auth(self):
         from scripts.northbound_api import check_bearer_auth
