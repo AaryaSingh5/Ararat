@@ -78,7 +78,7 @@ def plot_grouped_latency_bars(ax, ops, y_lim, ylabel, title, fmt_str="{:.1f}", b
 
 
 def make_fair_provenance_figure(fair, script_dir):
-    fig, ax = plt.subplots(figsize=(4.6, 2.75))
+    fig, ax = plt.subplots(figsize=(4.6, 2.18))
     http = fair["http_provenance_and_auth"]
     ops = [
         ("SHA-256\nAppend", fair["provenance_append_neo4j"]),

@@ -57,12 +57,12 @@ def make_control_plane_figure(cont, res_data, out_dir):
     ws = res_data["weight_sensitivity"]
     http = res_data["northbound_http_api"]
 
-    fig = plt.figure(figsize=(9.85, 5.20))
+    fig = plt.figure(figsize=(9.85, 4.65))
     # Explicit asymmetric column spacing: tight left gap (0.068) vs. twin/cbar middle gap (0.105)
     w_col = 0.250
-    h_row = 0.340
+    h_row = 0.335
     x_cols = [0.062, 0.380, 0.735]
-    y_rows = [0.600, 0.095]
+    y_rows = [0.605, 0.095]
     ax1 = fig.add_axes([x_cols[0], y_rows[0], w_col, h_row])
     ax2 = fig.add_axes([x_cols[1], y_rows[0], w_col, h_row])
     ax3 = fig.add_axes([x_cols[2], y_rows[0], w_col, h_row])

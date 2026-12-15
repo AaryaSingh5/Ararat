@@ -116,7 +116,7 @@ def main():
     #   (b) 3-Tier Placement & Spillover
     #   (c) Compiled Mojo Heuristic Scaling
     # ------------------------------------------------------------------
-    fig1, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(9.7, 2.95))
+    fig1, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(9.7, 2.60))
 
     if ararat_fifo_ms:
         ax1.errorbar(

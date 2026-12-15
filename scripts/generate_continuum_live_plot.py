@@ -35,7 +35,7 @@ def main():
     fo = data["tier_outage_failover"]
     cg = data["docker_cgroup_tiers"]
 
-    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(10.5, 3.05))
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(10.5, 2.65))
 
     # (a) Graph-Native Placement Round-Trip & Tier Outage Failover
     labels_a = [
