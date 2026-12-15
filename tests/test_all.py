@@ -9,6 +9,7 @@ payload reduction, and plot/topology script verification.
 import json
 import math
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -120,6 +121,62 @@ class TestWorkflowParserValidation(unittest.TestCase):
         malicious_image = "my-image; rm -rf /"
         detected = any(char in malicious_image for char in forbidden)
         self.assertTrue(detected)
+
+    @unittest.skipUnless(HAS_YAML, "pyyaml not installed in host Python")
+    def test_edge_endpoint_reference_validation(self):
+        mojo_bin = shutil.which("mojo")
+        if mojo_bin is None:
+            self.skipTest("mojo binary not installed in host environment")
+
+        base_nodes = [
+            {"id": i, "name": f"Node {i}", "platform": "", "image": "", "join_mode": "ANY" if i >= 4 and i <= 5 else "ALL"}
+            for i in range(7)
+        ]
+
+        def run_case(edge_spec, filename):
+            wf = {
+                "workflow_name": "Endpoint Reference Test",
+                "nodes": base_nodes,
+                "edges": [
+                    {"id": 1, "label": "PRIMARY_COHORT", "sources": [0, 1], "destinations": [4, 5], "is_blocking": 1},
+                    edge_spec,
+                ],
+            }
+            path = os.path.join(self.temp_dir.name, filename)
+            with open(path, "w", encoding="utf-8") as f:
+                yaml.dump(wf, f)
+            res = subprocess.run(
+                [mojo_bin, "main.mojo", path, "--iterations", "1", "--backend", "memory"],
+                capture_output=True, text=True,
+            )
+            return res.returncode, (res.stdout or "") + (res.stderr or "")
+
+        rc_ok, out_ok = run_case(
+            {"id": 2, "label": "LOG_RESULTS", "sources": [4], "destinations": [6], "is_blocking": 0},
+            "valid_thin.yaml",
+        )
+        self.assertEqual(rc_ok, 0, msg=out_ok)
+        self.assertIn("WORKFLOW COMPLETED SUCCESSFULLY", out_ok)
+
+        rc_bad_dst, out_bad_dst = run_case(
+            {"id": 2, "label": "LOG_RESULTS", "sources": [4], "destinations": [9], "is_blocking": 0},
+            "bad_dest.yaml",
+        )
+        self.assertNotEqual(rc_bad_dst, 0)
+        self.assertIn("unknown destination node ID: 9", out_bad_dst)
+
+        rc_bad_src, out_bad_src = run_case(
+            {"id": 2, "label": "LOG_RESULTS", "sources": [8], "destinations": [6], "is_blocking": 0},
+            "bad_src.yaml",
+        )
+        self.assertNotEqual(rc_bad_src, 0)
+        self.assertIn("unknown source node ID: 8", out_bad_src)
+
+        rc_empty_dst, _ = run_case(
+            {"id": 2, "label": "LOG_RESULTS", "sources": [4], "destinations": [], "is_blocking": 0},
+            "empty_dest.yaml",
+        )
+        self.assertNotEqual(rc_empty_dst, 0)
 
 
 class TestLauncherSafety(unittest.TestCase):
@@ -401,6 +458,29 @@ class TestNorthboundAndBandwidth(unittest.TestCase):
         ok_bad, err_bad = validate_hotswap_payload(bad_empty)
         self.assertFalse(ok_bad)
         self.assertIsNotNone(err_bad)
+
+    def test_hotswap_unknown_node_id_rejection(self):
+        from scripts.northbound_api import validate_hotswap_payload
+        valid_ids = {0, 1, 2, 3, 4, 5}
+        ok, err = validate_hotswap_payload(
+            {"edges": [{"id": 1, "label": "OK", "sources": [0, 1], "destinations": [4, 5]}]},
+            valid_node_ids=valid_ids,
+        )
+        self.assertTrue(ok, msg=err)
+
+        ok_dst, err_dst = validate_hotswap_payload(
+            {"edges": [{"id": 2, "label": "BAD_DST", "sources": [4], "destinations": [9]}]},
+            valid_node_ids=valid_ids,
+        )
+        self.assertFalse(ok_dst)
+        self.assertIn("unknown destination node ID: 9", err_dst)
+
+        ok_src, err_src = validate_hotswap_payload(
+            {"edges": [{"id": 3, "label": "BAD_SRC", "sources": [8], "destinations": [5]}]},
+            valid_node_ids=valid_ids,
+        )
+        self.assertFalse(ok_src)
+        self.assertIn("unknown source node ID: 8", err_src)
 
     @unittest.skipUnless(HAS_YAML, "pyyaml not installed in host Python")
     def test_multisource_yaml_and_agents(self):

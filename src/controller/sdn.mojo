@@ -21,14 +21,33 @@ struct AraratOrchestrator:
         self.node_status = Dict[Int, String]()
         self.ack_signals = Dict[Int, Bool]()
         
-    def initialize_workflow(mut self, nodes: List[WorkflowNode], edges: List[Hyperedge]):
+    def _validate_edges_against_nodes(self, edges: List[Hyperedge]) raises:
+        """
+        Verifies every hyperedge specifies non-empty source/destination lists
+        and references only initialized nodes in self.node_status.
+        """
+        for i in range(len(edges)):
+            var edge = edges[i].copy()
+            if len(edge.source_ids) == 0:
+                raise Error("[Orchestrator Error] Hyperedge '" + edge.label + "' (ID " + String(edge.id) + ") has empty sources")
+            if len(edge.destination_ids) == 0:
+                raise Error("[Orchestrator Error] Hyperedge '" + edge.label + "' (ID " + String(edge.id) + ") has empty destinations")
+            for j in range(len(edge.source_ids)):
+                var src_id = edge.source_ids[j]
+                if src_id not in self.node_status:
+                    raise Error("[Orchestrator Error] Hyperedge '" + edge.label + "' (ID " + String(edge.id) + ") references unknown source node ID: " + String(src_id))
+            for j in range(len(edge.destination_ids)):
+                var dst_id = edge.destination_ids[j]
+                if dst_id not in self.node_status:
+                    raise Error("[Orchestrator Error] Hyperedge '" + edge.label + "' (ID " + String(edge.id) + ") references unknown destination node ID: " + String(dst_id))
+
+    def initialize_workflow(mut self, nodes: List[WorkflowNode], edges: List[Hyperedge]) raises:
         """
         Algorithm 1: Parse and set the workflow representation.
-        Initializes the control plane state for all service nodes.
+        Initializes the control plane state for all service nodes and validates hyperedge endpoints.
         """
         print("[Orchestrator] Initializing Ararat Workflow...")
         self.nodes = nodes.copy()
-        self.hyperedges = edges.copy()
         self.node_status.clear()
         self.ack_signals.clear()
         
@@ -39,6 +58,9 @@ struct AraratOrchestrator:
             self.ack_signals[node_id] = False
             print("   -> Initializing Service Agent at Node " + String(node_id) + ": " + self.nodes[i].name)
 
+        self._validate_edges_against_nodes(edges)
+        self.hyperedges = edges.copy()
+
     def emit_control_event(mut self, node_id: Int, event: String):
         """
         Emulates the RESTful control events sent via the Northbound interface.
@@ -48,11 +70,12 @@ struct AraratOrchestrator:
         if event == "ACK_RECEIVED":
             self.ack_signals[node_id] = True
 
-    def update_topology(mut self, new_edges: List[Hyperedge]):
+    def update_topology(mut self, new_edges: List[Hyperedge]) raises:
         """
         Section II.A: 'hot deployment of workflow definitions by managing and propagating the control'.
         Allows the Orchestrator to re-route data flows without process restart.
         """
+        self._validate_edges_against_nodes(new_edges)
         print("\n[Control Plane] !!! HOT-SWAPPING WORKFLOW TOPOLOGY !!!")
         self.hyperedges = new_edges.copy()
         for i in range(len(self.hyperedges)):

@@ -120,7 +120,7 @@ def set_policy_neo4j(driver, policy, weights=None):
     return params
 
 
-def validate_hotswap_payload(payload):
+def validate_hotswap_payload(payload, valid_node_ids=None):
     """
     Validates a Northbound POST /hotswap JSON payload.
     Returns (True, None) on success or (False, error_message) on failure.
@@ -130,6 +130,7 @@ def validate_hotswap_payload(payload):
     edges = payload["edges"]
     if not isinstance(edges, list) or len(edges) == 0:
         return False, "'edges' must be a non-empty list."
+    valid_set = set(valid_node_ids) if valid_node_ids is not None else None
     seen_ids = set()
     for idx, edge in enumerate(edges):
         if not isinstance(edge, dict):
@@ -150,12 +151,20 @@ def validate_hotswap_payload(payload):
         else:
             if not isinstance(edge["source"], int) or isinstance(edge["source"], bool):
                 return False, f"Edge at index {idx} must have integer 'source'."
+            srcs = [edge["source"]]
         if edge["id"] in seen_ids:
             return False, f"Duplicate hyperedge id: {edge['id']}."
         seen_ids.add(edge["id"])
         dests = edge["destinations"]
         if not isinstance(dests, list) or len(dests) == 0 or not all(isinstance(d, int) and not isinstance(d, bool) for d in dests):
             return False, f"Edge at index {idx} must have a non-empty list of integer 'destinations'."
+        if valid_set is not None:
+            for s in srcs:
+                if s not in valid_set:
+                    return False, f"Edge at index {idx} references unknown source node ID: {s}."
+            for d in dests:
+                if d not in valid_set:
+                    return False, f"Edge at index {idx} references unknown destination node ID: {d}."
     return True, None
 
 
@@ -166,6 +175,21 @@ def apply_hotswap_neo4j(driver, edges):
     t0 = time.perf_counter_ns()
     with driver.session() as session:
         tx = session.begin_transaction()
+        existing_ids = {int(r["id"]) for r in tx.run("MATCH (n:ServiceNode) RETURN n.id AS id")}
+        for idx, edge in enumerate(edges):
+            if "sources" in edge and edge["sources"] is not None:
+                sources = [int(s) for s in edge["sources"]]
+            else:
+                sources = [int(edge["source"])]
+            dests = [int(d) for d in edge["destinations"]]
+            for s in sources:
+                if s not in existing_ids:
+                    tx.rollback()
+                    raise ValueError(f"Edge at index {idx} references unknown source node ID: {s}.")
+            for d in dests:
+                if d not in existing_ids:
+                    tx.rollback()
+                    raise ValueError(f"Edge at index {idx} references unknown destination node ID: {d}.")
         tx.run("MATCH (e:Hyperedge) DETACH DELETE e")
         for edge in edges:
             if "sources" in edge and edge["sources"] is not None:
@@ -382,7 +406,11 @@ def make_handler(driver, api_token=None):
             if not ok:
                 self._send_json(400, {"error": err})
                 return
-            latency_ms = apply_hotswap_neo4j(driver, payload["edges"])
+            try:
+                latency_ms = apply_hotswap_neo4j(driver, payload["edges"])
+            except ValueError as exc:
+                self._send_json(400, {"error": str(exc)})
+                return
             self._send_json(200, {"status": "swapped", "hyperedges": len(payload["edges"]), "latency_ms": latency_ms})
 
         def log_message(self, fmt, *args):

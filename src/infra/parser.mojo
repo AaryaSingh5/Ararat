@@ -3,6 +3,13 @@ from src.core.workflow_node import WorkflowNode
 from src.core.hyperedge import Hyperedge
 from std.collections import List
 
+
+def _contains_node_id(ids: List[Int], target: Int) -> Bool:
+    for i in range(len(ids)):
+        if ids[i] == target:
+            return True
+    return False
+
 struct WorkflowParser:
     """
     Infrastructure Layer: Parses visual or JSON workflow definitions into the DHG structure.
@@ -101,9 +108,34 @@ struct WorkflowParser:
             
         return nodes^
 
+    def validate_edge_references(self, nodes: List[WorkflowNode], edges: List[Hyperedge]) raises:
+        """
+        Validates that every hyperedge defines non-empty source and destination lists
+        and references only declared node IDs.
+        """
+        var valid_node_ids = List[Int]()
+        for i in range(len(nodes)):
+            valid_node_ids.append(nodes[i].id)
+
+        for i in range(len(edges)):
+            var edge = edges[i].copy()
+            if len(edge.source_ids) == 0:
+                raise Error("[Parser Error] Hyperedge '" + edge.label + "' (ID " + String(edge.id) + ") has empty sources")
+            if len(edge.destination_ids) == 0:
+                raise Error("[Parser Error] Hyperedge '" + edge.label + "' (ID " + String(edge.id) + ") has empty destinations")
+            for j in range(len(edge.source_ids)):
+                var src_id = edge.source_ids[j]
+                if not _contains_node_id(valid_node_ids, src_id):
+                    raise Error("[Parser Error] Hyperedge '" + edge.label + "' (ID " + String(edge.id) + ") references unknown source node ID: " + String(src_id))
+            for j in range(len(edge.destination_ids)):
+                var dst_id = edge.destination_ids[j]
+                if not _contains_node_id(valid_node_ids, dst_id):
+                    raise Error("[Parser Error] Hyperedge '" + edge.label + "' (ID " + String(edge.id) + ") references unknown destination node ID: " + String(dst_id))
+
     def load_edges_from_yaml(mut self, yaml_path: String) raises -> List[Hyperedge]:
         """
-        Parses and validates hyperedge definitions from a YAML file.
+        Parses and validates hyperedge definitions from a YAML file, cross-checking
+        endpoints against declared nodes when present.
         """
         var yaml = Python.import_module("yaml")
         var builtins = Python.import_module("builtins")
@@ -123,6 +155,18 @@ struct WorkflowParser:
             
         if "edges" not in data or data["edges"] is None:
             raise Error("[Parser Error] Missing required 'edges' section in workflow file: " + yaml_path)
+
+        var valid_node_ids = List[Int]()
+        var has_nodes_section = "nodes" in data and data["nodes"] is not None and builtins.isinstance(data["nodes"], builtins.list)
+        if has_nodes_section:
+            var y_nodes = data["nodes"]
+            for k in range(len(y_nodes)):
+                var yn = y_nodes[k]
+                if builtins.isinstance(yn, builtins.dict) and "id" in yn:
+                    try:
+                        valid_node_ids.append(atol(String(yn["id"])))
+                    except:
+                        raise Error("[Parser Error] Node ID must be a numeric integer, got: " + String(yn["id"]))
             
         var edges = List[Hyperedge]()
         var seen_edge_ids = List[Int]()
@@ -170,9 +214,24 @@ struct WorkflowParser:
             
             var dests = List[Int]()
             var y_dests = y_edge["destinations"]
-            for j in range(len(y_dests)):
-                var dest: Int = atol(String(y_dests[j]))
-                dests.append(dest)
+            if y_dests is None or not builtins.isinstance(y_dests, builtins.list) or len(y_dests) == 0:
+                raise Error("[Parser Error] Hyperedge '" + label + "' (ID " + String(id_val) + ") must define a non-empty list of numeric destination node IDs")
+            try:
+                for j in range(len(y_dests)):
+                    var dest: Int = atol(String(y_dests[j]))
+                    dests.append(dest)
+            except:
+                raise Error("[Parser Error] Hyperedge '" + label + "' (ID " + String(id_val) + ") must define a non-empty list of numeric destination node IDs")
+
+            if has_nodes_section:
+                for j in range(len(source_ids)):
+                    var src_id = source_ids[j]
+                    if not _contains_node_id(valid_node_ids, src_id):
+                        raise Error("[Parser Error] Hyperedge '" + label + "' (ID " + String(id_val) + ") references unknown source node ID: " + String(src_id))
+                for j in range(len(dests)):
+                    var dst_id = dests[j]
+                    if not _contains_node_id(valid_node_ids, dst_id):
+                        raise Error("[Parser Error] Hyperedge '" + label + "' (ID " + String(id_val) + ") references unknown destination node ID: " + String(dst_id))
                 
             print("   -> Hyperedge [" + label + "]: " + String(len(source_ids)) + " source(s) -> " + String(len(dests)) + " destination(s)")
             edges.append(Hyperedge(id_val, label, source_ids, dests, sync))
@@ -218,6 +277,7 @@ struct WorkflowParser:
         """
         var nodes = self.load_nodes_from_yaml(yaml_path)
         var edges = self.load_edges_from_yaml(yaml_path)
+        self.validate_edge_references(nodes, edges)
         return (nodes^, edges^)
 
 

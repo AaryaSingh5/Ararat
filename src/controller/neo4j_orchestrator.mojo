@@ -73,6 +73,34 @@ struct Neo4jOrchestrator:
         feedback hyperedges (dst <= src) to ACTIVE (is_feedback=true) so closed-loop workflows
         bootstrap without deadlocking the entry node.
         """
+        var declared_ids = List[Int]()
+        for i in range(len(nodes)):
+            declared_ids.append(nodes[i].id)
+        for i in range(len(edges)):
+            var edge = edges[i].copy()
+            if len(edge.source_ids) == 0:
+                raise Error("[Neo4j Orchestrator Error] Hyperedge '" + edge.label + "' (ID " + String(edge.id) + ") has empty sources")
+            if len(edge.destination_ids) == 0:
+                raise Error("[Neo4j Orchestrator Error] Hyperedge '" + edge.label + "' (ID " + String(edge.id) + ") has empty destinations")
+            for si in range(len(edge.source_ids)):
+                var src_id = edge.source_ids[si]
+                var found_src = False
+                for k in range(len(declared_ids)):
+                    if declared_ids[k] == src_id:
+                        found_src = True
+                        break
+                if not found_src:
+                    raise Error("[Neo4j Orchestrator Error] Hyperedge '" + edge.label + "' (ID " + String(edge.id) + ") references unknown source node ID: " + String(src_id))
+            for dj in range(len(edge.destination_ids)):
+                var dst_id = edge.destination_ids[dj]
+                var found_dst = False
+                for k in range(len(declared_ids)):
+                    if declared_ids[k] == dst_id:
+                        found_dst = True
+                        break
+                if not found_dst:
+                    raise Error("[Neo4j Orchestrator Error] Hyperedge '" + edge.label + "' (ID " + String(edge.id) + ") references unknown destination node ID: " + String(dst_id))
+
         self.ensure_indexes()
         var session = self.driver.session()
         session.run("MATCH (n:ServiceNode) DETACH DELETE n")
@@ -255,8 +283,46 @@ struct Neo4jOrchestrator:
         Atomically replaces active Hyperedge vertices and OUTFLOW/INFLOW links in Neo4j
         without restarting orchestrator daemons or clearing active ServiceNode states.
         """
+        var builtins = Python.import_module("builtins")
         var session = self.driver.session()
         var tx = session.begin_transaction()
+        var existing_rows = builtins.list(tx.run("MATCH (n:ServiceNode) RETURN n.id AS id"))
+        var existing_ids = List[Int]()
+        for ri in range(len(existing_rows)):
+            existing_ids.append(atol(String(existing_rows[ri]["id"])))
+
+        for i in range(len(new_edges)):
+            var edge = new_edges[i].copy()
+            if len(edge.source_ids) == 0 or len(edge.destination_ids) == 0:
+                tx.rollback()
+                tx.close()
+                session.close()
+                raise Error("[Neo4j Orchestrator Error] Hyperedge '" + edge.label + "' (ID " + String(edge.id) + ") must define non-empty sources and destinations")
+            for si in range(len(edge.source_ids)):
+                var src_id = edge.source_ids[si]
+                var found_src = False
+                for k in range(len(existing_ids)):
+                    if existing_ids[k] == src_id:
+                        found_src = True
+                        break
+                if not found_src:
+                    tx.rollback()
+                    tx.close()
+                    session.close()
+                    raise Error("[Neo4j Orchestrator Error] Hyperedge '" + edge.label + "' (ID " + String(edge.id) + ") references unknown source node ID: " + String(src_id))
+            for dj in range(len(edge.destination_ids)):
+                var dst_id = edge.destination_ids[dj]
+                var found_dst = False
+                for k in range(len(existing_ids)):
+                    if existing_ids[k] == dst_id:
+                        found_dst = True
+                        break
+                if not found_dst:
+                    tx.rollback()
+                    tx.close()
+                    session.close()
+                    raise Error("[Neo4j Orchestrator Error] Hyperedge '" + edge.label + "' (ID " + String(edge.id) + ") references unknown destination node ID: " + String(dst_id))
+
         tx.run("MATCH (e:Hyperedge) DETACH DELETE e")
         var create_edge_q = (
             "CREATE (:Hyperedge {id: $id, label: $label, status: $status, "

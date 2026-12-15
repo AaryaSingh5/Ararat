@@ -11,7 +11,7 @@ from std.python import Python
 from main import run_workflow
 
 
-def run_neuromodulation_sim():
+def run_neuromodulation_sim() raises:
     """
     Executes the Neuromodulation Control System simulation featuring a closed-loop
     interaction represented as a Directed Hypergraph (DHG).
