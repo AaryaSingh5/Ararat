@@ -64,7 +64,7 @@ Supports both **Synchronous (Blocking)** hyperedges (`CONFIRMED` ACK semantics) 
 ### Container-First Execution
 `ServiceLauncher` ([src/infra/launcher.mojo](src/infra/launcher.mojo)) orchestrates:
 - **Docker** containers (`docker run --rm ...`)
-- **Singularity / Apptainer** HPC containers (`singularity run ...`)
+- **Singularity / Apptainer** HPC containers (`singularity run` / `apptainer run`, auto-resolved via `shutil.which`, recipe in [scripts/neuromod-pm/neuromod-pm.def](scripts/neuromod-pm/neuromod-pm.def))
 - **Local** Python/script processes with argument-list execution (`shell=False`) and automatic retries.
 
 ### Link-Aware, Energy-, Carbon-, and Cost-Aware Placement
@@ -75,7 +75,7 @@ Supports both **Synchronous (Blocking)** hyperedges (`CONFIRMED` ACK semantics) 
 - **Hardened Control & Data Planes**: Mutating Northbound routes (`POST /hotswap`, `POST /policy`) enforce optional constant-time Bearer token authentication (`ARARAT_API_TOKEN` via `hmac.compare_digest`), complemented by YAML shell-metacharacter rejection, parameterized Cypher transactions, and `shell=False` container launches.
 
 ### Reproducible Live Benchmarks
-`scripts/run_benchmarks.py`, `scripts/run_continuum_benchmarks.py`, `scripts/run_resilience_benchmarks.py`, `scripts/run_policy_benchmarks.py`, and `scripts/run_fair_benchmarks.py` execute empirical evaluations against live **Neo4j 5.x**, **PostgreSQL 16**, and compiled **Mojo 0.26.3** runtimes, measuring primitive latencies, 1-to-16 worker concurrency scaling (vs PostgreSQL row-lock polling, `SKIP LOCKED`, and append-only event replay), candidate window ablation ($W \in \{1, 4, 8, 16, 32, 64\}$), DHG graph-size scaling (`10..250` nodes), sync vs async thin-edge RTT tiers, measured 30 kHz LFP uplink scaling (`1..16` streams, `99.97%` filtration), 3-tier continuum placement spillover, $(\lambda, \mu)$ sensitivity, Energy-, Carbon-, and Cost-Aware policy consolidation and Pareto frontiers, fault-injection resilience, FAIR RO-Crate export, Bearer auth latency, trace-driven 50-trial QoE stability with 95% confidence intervals, and cost sensitivity across $w_b / w_c \in [0.1, 2.0]$.
+`scripts/run_benchmarks.py`, `scripts/run_singularity_benchmark.py`, `scripts/run_continuum_benchmarks.py`, `scripts/run_resilience_benchmarks.py`, `scripts/run_policy_benchmarks.py`, and `scripts/run_fair_benchmarks.py` execute empirical evaluations against live **Neo4j 5.x**, **PostgreSQL 16**, **Docker**, **Singularity/Apptainer**, and compiled **Mojo 0.26.3** runtimes, measuring primitive latencies, 1-to-16 worker concurrency scaling (vs PostgreSQL row-lock polling, `SKIP LOCKED`, and append-only event replay), candidate window ablation ($W \in \{1, 4, 8, 16, 32, 64\}$), DHG graph-size scaling (`10..250` nodes), sync vs async thin-edge RTT tiers, measured 30 kHz LFP uplink scaling (`1..16` streams, `99.97%` filtration), 3-tier continuum placement spillover, $(\lambda, \mu)$ sensitivity, Energy-, Carbon-, and Cost-Aware policy consolidation and Pareto frontiers, fault-injection resilience, FAIR RO-Crate export, Bearer auth latency, trace-driven 50-trial QoE stability with 95% confidence intervals, and cost sensitivity across $w_b / w_c \in [0.1, 2.0]$.
 
 ---
 

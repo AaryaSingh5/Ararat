@@ -125,12 +125,35 @@ class TestWorkflowParserValidation(unittest.TestCase):
 class TestLauncherSafety(unittest.TestCase):
     def test_argument_list_construction(self):
         import shlex
-        image = "scripts/bayesian_optimizer.py"
-        params = "--iterations 5"
-        cmd_list = [sys.executable, image] + shlex.split(params)
-        self.assertEqual(cmd_list, [sys.executable, "scripts/bayesian_optimizer.py", "--iterations", "5"])
-        malicious_params = "; echo hacked"
-        cmd_list_malicious = [sys.executable, image] + shlex.split(malicious_params)
+
+        def build_cmd(platform_name, image, params=""):
+            if platform_name == "docker":
+                cmd = ["docker", "run", "--rm", image]
+            elif platform_name in ("singularity", "apptainer"):
+                cmd = [platform_name, "run", image]
+            else:
+                cmd = [sys.executable, image]
+            if params:
+                cmd.extend(shlex.split(params))
+            return cmd
+
+        self.assertEqual(
+            build_cmd("local", "scripts/bayesian_optimizer.py", "--iterations 5"),
+            [sys.executable, "scripts/bayesian_optimizer.py", "--iterations", "5"],
+        )
+        self.assertEqual(
+            build_cmd("docker", "kathiravelulab/neuromod-pm:latest"),
+            ["docker", "run", "--rm", "kathiravelulab/neuromod-pm:latest"],
+        )
+        self.assertEqual(
+            build_cmd("singularity", "/tmp/neuromod-pm.sif", "--duration 1.0"),
+            ["singularity", "run", "/tmp/neuromod-pm.sif", "--duration", "1.0"],
+        )
+        self.assertEqual(
+            build_cmd("apptainer", "/tmp/neuromod-pm.sif"),
+            ["apptainer", "run", "/tmp/neuromod-pm.sif"],
+        )
+        cmd_list_malicious = build_cmd("local", "scripts/bayesian_optimizer.py", "; echo hacked")
         self.assertEqual(cmd_list_malicious[2], ";")
 
 
@@ -426,6 +449,25 @@ class TestNorthboundAndBandwidth(unittest.TestCase):
         self.assertGreaterEqual(available, required)
         remaining = available - required
         self.assertAlmostEqual(remaining, 9890.0, places=4)
+
+    def test_singularity_def_and_results_invariants(self):
+        def_path = os.path.join("scripts", "neuromod-pm", "neuromod-pm.def")
+        self.assertTrue(os.path.exists(def_path))
+        with open(def_path, "r", encoding="utf-8") as f:
+            def_txt = f.read()
+        self.assertIn("%runscript", def_txt)
+        self.assertIn("plant_model.py", def_txt)
+
+        res_path = os.path.join("scripts", "singularity_results.json")
+        if os.path.exists(res_path):
+            with open(res_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            self.assertEqual(data["n_runs"], 10)
+            self.assertEqual(data["success_count"], 10)
+            self.assertTrue(data["mojo_launcher_verified"])
+            self.assertGreater(data["mean_ms"], 0.0)
+            self.assertGreater(data["p95_ms"], 0.0)
+            self.assertIn("gamma_power=", data["sample_stdout"])
 
 
 class TestPlotAndTopologyScripts(unittest.TestCase):

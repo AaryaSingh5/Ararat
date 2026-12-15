@@ -16,6 +16,9 @@ _paper/
 .pixi/*
 !.pixi/config.toml
 
+# Container image artifacts
+*.sif
+
 # Review documents & temporary PDFs
 AraratReview*.pdf
 

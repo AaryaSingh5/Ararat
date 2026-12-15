@@ -90,7 +90,7 @@ struct WorkflowParser:
             if join_mode != "ALL" and join_mode != "ANY":
                 raise Error("[Parser Error] Unsupported join_mode '" + join_mode + "' for node ID " + String(id_val))
             
-            if platform != "" and platform != "local" and platform != "docker" and platform != "singularity":
+            if platform != "" and platform != "local" and platform != "docker" and platform != "singularity" and platform != "apptainer":
                 raise Error("[Parser Error] Unsupported platform '" + platform + "' for node ID " + String(id_val))
                 
             self._validate_image_name(image)

@@ -17,6 +17,7 @@ struct ServiceLauncher:
         """
         var subprocess = Python.import_module("subprocess")
         var shlex = Python.import_module("shlex")
+        var shutil = Python.import_module("shutil")
         var builtins = Python.import_module("builtins")
         var sys = Python.import_module("sys")
 
@@ -28,8 +29,15 @@ struct ServiceLauncher:
             cmd_list.append("run")
             cmd_list.append("--rm")
             cmd_list.append(image)
-        elif platform == "singularity":
-            cmd_list.append("singularity")
+        elif platform == "singularity" or platform == "apptainer":
+            var sing_bin = shutil.which("singularity")
+            var app_bin = shutil.which("apptainer")
+            if sing_bin is not None:
+                cmd_list.append("singularity")
+            elif app_bin is not None:
+                cmd_list.append("apptainer")
+            else:
+                cmd_list.append("singularity")
             cmd_list.append("run")
             cmd_list.append(image)
         else:

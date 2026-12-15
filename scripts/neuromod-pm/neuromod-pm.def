@@ -1,0 +1,8 @@
+Bootstrap: docker
+From: python:3.12-slim
+
+%files
+    plant_model.py /app/plant_model.py
+
+%runscript
+    exec python3 /app/plant_model.py "$@"
