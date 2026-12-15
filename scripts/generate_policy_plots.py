@@ -45,7 +45,7 @@ def main():
     eu = data["european_carbon"]
     pareto = data["pareto_sweep"]
 
-    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(10.6, 2.72))
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(10.6, 2.55))
 
     # --- Panel (a): 3-Tier Compute Continuum (16 Tasks) ---
     labels_a = [SHORT_NAMES[r["policy"]] for r in s16]
@@ -128,7 +128,7 @@ def main():
     highlights = [
         ("LATENCY_FIRST", "Latency-First", "#1f77b4", "s", (15.6, 860.0), True),
         ("ENERGY_AWARE", "Energy / Bal. Green", "#2ca02c", "*", (13.2, 220.0), True),
-        ("COST_AWARE", "Cost-Aware", "#ff7f0e", "D", (14.2, 1345.0), False),
+        ("COST_AWARE", "Cost-Aware", "#ff7f0e", "D", (13.4, 1210.0), False),
     ]
     for pol, lbl, col, mk, txt_xy, use_arrow in highlights:
         row = s16_map[pol]

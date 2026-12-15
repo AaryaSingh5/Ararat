@@ -35,7 +35,7 @@ def main():
     fo = data["tier_outage_failover"]
     cg = data["docker_cgroup_tiers"]
 
-    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(10.5, 2.65))
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(10.5, 2.55))
 
     # (a) Graph-Native Placement Round-Trip & Tier Outage Failover
     labels_a = [
@@ -75,7 +75,7 @@ def main():
         )
     ax1.set_xticks(xa)
     ax1.set_xticklabels(labels_a, fontsize=7.3)
-    ax1.set_ylabel("Neo4j Control-Plane Latency (ms)")
+    ax1.set_ylabel("Control-Plane Latency (ms)", labelpad=2.0)
     ax1.set_title("(a) Live Graph Read, Commit, & Failover")
     ax1.set_ylim(0, max(m + c for m, c in zip(means_a, ci95_a)) * 1.26)
     ax1.grid(True, axis="y")
@@ -97,7 +97,7 @@ def main():
                      xytext=(0, 3), textcoords="offset points", ha="center", va="bottom", fontsize=7.5)
     ax2.set_xticks(xb)
     ax2.set_xticklabels(labels_b, fontsize=7.8)
-    ax2.set_ylabel("Container Execution Wall Time (ms)")
+    ax2.set_ylabel("Container Exec. Time (ms)", labelpad=2.0)
     ax2.set_title("(b) Cgroup-Capped Container Execution")
     ax2.set_ylim(0, max(p95_b) * 1.26)
     ax2.grid(True, axis="y")
@@ -141,7 +141,7 @@ def main():
         framealpha=0.95,
     )
 
-    plt.tight_layout(pad=0.25, w_pad=0.45)
+    plt.tight_layout(pad=0.18, w_pad=0.65)
     out_path = os.path.join(script_dir, "continuum_live_testbed.pdf")
     plt.savefig(out_path, bbox_inches="tight")
     plt.close(fig)
