@@ -1,0 +1,48 @@
+workflow_name: Redundant Multi-Cohort Hazard Fusion and Alert Broadcast
+placement_policy: LATENCY_FIRST
+nodes:
+  - id: 0
+    name: Primary Optical Sensor
+    platform: local
+    image: scripts/multisource_agents/sensor.py
+  - id: 1
+    name: Primary Radar Sensor
+    platform: local
+    image: scripts/multisource_agents/sensor.py
+  - id: 2
+    name: Backup Thermal Sensor
+    platform: local
+    image: scripts/multisource_agents/sensor.py
+  - id: 3
+    name: Backup Acoustic Sensor
+    platform: local
+    image: scripts/multisource_agents/sensor.py
+  - id: 4
+    name: Hazard Fusion Engine
+    platform: local
+    image: scripts/multisource_agents/fusion_alert.py
+    join_mode: ANY
+  - id: 5
+    name: Alert Broadcaster
+    platform: local
+    image: scripts/multisource_agents/fusion_alert.py
+    join_mode: ANY
+edges:
+  - id: 1
+    label: PRIMARY_COHORT_FUSION
+    sources:
+      - 0
+      - 1
+    destinations:
+      - 4
+      - 5
+    is_blocking: 1
+  - id: 2
+    label: BACKUP_COHORT_FUSION
+    sources:
+      - 2
+      - 3
+    destinations:
+      - 4
+      - 5
+    is_blocking: 1
